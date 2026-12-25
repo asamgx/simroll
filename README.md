@@ -41,8 +41,8 @@ is hard to see (CIEDE2000 below 2).
 |---|---|---|
 | Film simulations | **98.6%** | 13 looks, one scene, one camera (X100VI) |
 | The same looks, separate handheld shots | **95.3%** | the same scene (86.4% before correcting a change of light) |
-| Recipes, with clarity | **94.6%** | 53 recipes, five scenes, one collection |
-| Recipes, colour only (Snapseed) | **92.9%** | the same photos |
+| Recipes, with clarity | **95.9%** | 53 recipes, five scenes, one collection |
+| Recipes, colour only (Snapseed) | **94.0%** | the same photos |
 | Recipes pasted as text | **69.9%** | the same recipes, each left out of the tuning |
 
 These scores use photos, or parts of photos, that the filter had not seen. What they don't tell you:

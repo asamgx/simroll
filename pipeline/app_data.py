@@ -33,6 +33,9 @@ if __name__ == '__main__':
                           converter=r['converter']['match'], tags=tags.get(r['id'], []), cl=np.round(r['clarity'], 4).ravel().tolist(), lut=small(r['id'])))
     # For pasted recipes: the average clarity weights for one step of the camera's setting
     c, w = (np.array([v(r) for r in index['recipes']]) for v in (lambda r: r['settings']['clarity'], lambda r: np.ravel(r['clarity'])))
+    boxes = json.loads((LAB / 'pipeline/boxes.json').read_text())  # colours of each film box, kept the same when a filter changes
+    for v in looks:
+        v['box'] = boxes[v['id']]
     data = dict(looks=looks, clarity=np.round(c @ w / (c @ c), 5).tolist(), names=['Desert', 'Yellow houses', 'Osaka alley'],
                 samples=['samples/desert.jpg', 'samples/yellow-houses.jpg', 'samples/osaka-alley.jpg'])
     (LAB / 'app/data.js').write_text('window.DATA=' + json.dumps(data, separators=(',', ':')))

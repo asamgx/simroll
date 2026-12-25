@@ -8,7 +8,7 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from scipy.ndimage import gaussian_filter
 
-from colour import Look, decode, delta_e, encode, from_lab, lab, lattice, lookup, score, write_cube
+from colour import LUMA, Look, decode, delta_e, encode, from_lab, lab, lattice, lookup, score, write_cube
 from engine import ESTIMATED, NAMES, flat_points, is_grey, render, simulate, tune
 from paths import FILTERS, WORK, WORKERS
 from recipe_photos import SCENES, load, read_credits, read_settings
@@ -88,19 +88,35 @@ def average(scores):
 
 
 def learn(r, scenes, params, before, after):
-    """Provia -> recipe from camera photos, starting from the converter: a colour table plus clarity weights."""
-    X, Y = [], []
-    for s in scenes:
+    """Provia -> recipe from camera photos, starting from the converter: a colour table plus clarity weights.
+
+    The first round is a plain fit. Later rounds take out what a colour table should not learn: the clarity found so far,
+    and a brightness difference between scenes, which the camera adds at extreme white balance settings."""
+    X, Y, flat, scene = [], [], [], []
+    for i, s in enumerate(scenes):
         x, y = shrink(before[s], 4), shrink(after[s], 4)
-        flat = (shrink(encode(before[s]) ** 2, 4) - shrink(encode(before[s]), 4) ** 2).max(-1) < 9e-4
-        X.append(x[flat])
-        Y.append(y[flat])
-    colour = Look(13).fit(np.concatenate(X), np.concatenate(Y), smooth=.02, pull=.002,
-                          start=lambda x: decode(render(encode(x), SETTINGS[r], params, 'market')))
-    A = np.concatenate([clarity_features(lab(before[s])[..., 0]).reshape(-1, 20)[::41] for s in scenes])
-    E = np.concatenate([lab(after[s].reshape(-1, 3)[::41]) - lab(colour(before[s].reshape(-1, 3)[::41])) for s in scenes])
-    w = 1 / (1 + np.abs(E).max(1) / 4)[:, None]
-    return colour, np.linalg.solve(A.T @ (A * w) + 50 * np.eye(20), A.T @ (E * w))
+        f = (shrink(encode(before[s]) ** 2, 4) - shrink(encode(before[s]), 4) ** 2).max(-1) < 9e-4
+        X.append(x[f])
+        Y.append(y[f])
+        flat.append(f)
+        scene.append(np.full(f.sum(), i))
+    X, Y, scene = (np.concatenate(v) for v in (X, Y, scene))
+    features = [clarity_features(lab(before[s])[..., 0]) for s in scenes]
+    A = np.concatenate([f.reshape(-1, 20)[::41] for f in features])
+    F = np.concatenate([shrink(f, 4)[k] for f, k in zip(features, flat)])
+    goal, clarity = Y, None
+    for _ in range(3):
+        if clarity is not None:
+            ratio = np.log((Y @ LUMA + 1e-3) / (colour(X) @ LUMA + 1e-3))
+            gain = np.array([np.median(ratio[scene == i]) for i in range(len(scenes))])
+            level = np.clip(Y / np.exp(gain - np.median(gain))[scene][:, None], 0, 1)
+            goal = np.clip(decode(from_lab(lab(level) - F @ clarity)), 0, 1)
+        colour = Look(25).fit(X, goal, smooth=.005, pull=.002,
+                              start=lambda x: decode(render(encode(x), SETTINGS[r], params, 'market')))
+        E = np.concatenate([lab(after[s].reshape(-1, 3)[::41]) - lab(colour(before[s].reshape(-1, 3)[::41])) for s in scenes])
+        w = 1 / (1 + np.abs(E).max(1) / 4)[:, None]
+        clarity = np.linalg.solve(A.T @ (A * w) + 50 * np.eye(20), A.T @ (E * w))
+    return colour, clarity
 
 
 def recipe_filter(args):

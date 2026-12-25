@@ -8,8 +8,8 @@ const GREY = [['#15142e', PAPER, ['#fff', '#8b909a']], ['#fff', NAVY, ['#15142e'
 export function dress(looks) {
   const warm = l => { const b = atob(l.lut), p = (8 + 8 * 17 + 8 * 289) * 3; return b.charCodeAt(p) - b.charCodeAt(p + 2) }
   for (const l of looks) l.warm = warm(l)
-  const col = looks.filter(l => !l.bw).sort((a, b) => a.warm - b.warm), bw = looks.filter(l => l.bw)
-  col.forEach((l, i) => { const [g, t, a] = GROUND[Math.floor(i * GROUND.length / col.length)]; l.ink = { g, t, a: a[i % 3] } }); bw.forEach((l, i) => { const [g, t, a] = GREY[i % 4]; l.ink = { g, t, a: a[(i >> 2) % 2] } })
+  // Box colours are fixed in pipeline/boxes.json, so a box keeps its look when its filter is improved
+  for (const l of looks) { const [g, t, a] = (l.bw ? GREY : GROUND)[l.box[0]]; l.ink = { g, t, a: a[l.box[1]] } }
   return looks
 }
 // A pasted recipe takes the colours of the look closest to it in warmth

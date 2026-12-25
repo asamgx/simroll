@@ -36,57 +36,57 @@ scored on recipes left out of its tuning, which is what to expect for a recipe y
 
 | Recipe | Filter | Filter, colour only | Converter |
 | --- | --- | --- | --- |
-| Kitchen Table | 99.5% | 99.5% | 97.4% |
-| Studio Skin | 98.5% | 98.5% | 97.6% |
-| Clean Slate | 98.4% | 98.4% | 92.0% |
-| Reggie's Portra | 98.2% | 98.3% | 90.9% |
-| Bleached Summer | 98.2% | 97.4% | 86.7% |
-| Vintage Bronze | 98.0% | 97.4% | 73.0% |
-| Harbour Light | 97.9% | 97.3% | 89.3% |
-| Golden Hour Drive | 97.8% | 97.9% | 72.0% |
-| Kodak Ultramax 400 | 97.5% | 94.8% | 59.7% |
-| Kodachrome 25 | 97.5% | 94.1% | 89.6% |
-| Neon Alley | 97.4% | 97.5% | 64.8% |
-| Kodak Portra 800 v3 | 97.3% | 95.0% | 89.7% |
-| Kodak Gold 200 | 97.2% | 96.9% | 58.5% |
-| Reala Ace | 97.2% | 96.5% | 44.7% |
-| Kodachrome 64 | 97.1% | 94.4% | 82.6% |
-| Superia Xtra 400 | 97.0% | 95.8% | 85.2% |
-| Rooftop Garden | 96.7% | 96.7% | 84.8% |
-| Monsoon | 96.5% | 96.3% | 91.5% |
-| Thommy's Ektachrome | 96.1% | 95.2% | 88.1% |
-| Kodak Royal Gold 400 | 96.0% | 93.5% | 55.9% |
-| Soft Sunday | 95.9% | 95.4% | 78.6% |
-| Fujicolor Superia 1600 | 95.7% | 89.8% | 76.1% |
-| Fujicolor Natura 1600 | 95.4% | 90.2% | 82.6% |
-| Kodak Portra 400 v2 | 94.9% | 94.4% | 55.9% |
-| Old Cine | 94.7% | 92.5% | 76.0% |
-| Cyan Tide | 94.6% | 94.6% | 86.2% |
-| Eterna Summer | 94.4% | 91.6% | 63.6% |
-| CineStill 800T | 93.7% | 85.2% | 49.0% |
-| Kodak Negative | 92.9% | 89.6% | 76.0% |
-| Classic Color | 92.5% | 91.8% | 57.7% |
-| Pacific Blues | 91.5% | 89.9% | 64.4% |
-| Kodak Vision3 250D v2 | 91.2% | 90.4% | 61.4% |
-| Timeless Negative | 90.6% | 89.7% | 60.6% |
-| Vintage Cinema | 90.0% | 82.9% | 61.4% |
-| Kodak Vericolor Warm | 88.6% | 88.0% | 36.3% |
-| 1970's Summer | 87.9% | 85.4% | 71.3% |
-| Nostalgia Negative | 87.6% | 84.5% | 79.9% |
-| Nostalgic Americana | 87.3% | 84.9% | 64.0% |
-| Paper Route | 86.6% | 83.8% | 66.7% |
-| Citrus | 86.2% | 86.1% | 64.0% |
-| Pushed CineStill 800T | 85.4% | 82.9% | 25.8% |
-| Expired ECN-2 100T | 82.7% | 78.2% | 15.6% |
-| Fluorescent Night | 81.3% | 79.4% | 36.8% |
-| Ilford FP4 Plus 125 | 99.8% | 99.3% | 92.8% |
+| Kitchen Table | 99.3% | 99.4% | 97.4% |
+| Reggie's Portra | 98.6% | 98.7% | 90.9% |
+| Clean Slate | 98.6% | 98.7% | 92.0% |
+| Bleached Summer | 98.5% | 97.5% | 86.7% |
+| Harbour Light | 98.3% | 97.6% | 89.3% |
+| Kodak Ultramax 400 | 98.2% | 95.7% | 59.7% |
+| Studio Skin | 98.2% | 98.3% | 97.6% |
+| Reala Ace | 98.0% | 97.2% | 44.7% |
+| Golden Hour Drive | 98.0% | 98.3% | 72.0% |
+| Neon Alley | 97.9% | 98.0% | 64.8% |
+| Kodak Gold 200 | 97.8% | 97.3% | 58.5% |
+| Kodachrome 64 | 97.8% | 94.8% | 82.6% |
+| Kodachrome 25 | 97.8% | 94.3% | 89.6% |
+| Vintage Bronze | 97.8% | 96.9% | 73.0% |
+| Superia Xtra 400 | 97.4% | 96.7% | 85.2% |
+| Monsoon | 97.4% | 97.4% | 91.5% |
+| Soft Sunday | 97.4% | 97.0% | 78.6% |
+| Rooftop Garden | 97.4% | 97.4% | 84.8% |
+| Kodak Portra 800 v3 | 97.1% | 94.5% | 89.7% |
+| Cyan Tide | 97.1% | 97.2% | 86.2% |
+| Thommy's Ektachrome | 96.7% | 95.3% | 88.1% |
+| Kodak Royal Gold 400 | 96.7% | 93.5% | 55.9% |
+| Kodak Portra 400 v2 | 96.3% | 95.7% | 55.9% |
+| Fujicolor Natura 1600 | 96.1% | 90.0% | 82.6% |
+| Fujicolor Superia 1600 | 95.9% | 89.3% | 76.1% |
+| Kodak Vision3 250D v2 | 95.6% | 94.5% | 61.4% |
+| CineStill 800T | 95.5% | 85.9% | 49.0% |
+| Kodak Negative | 95.5% | 91.8% | 76.0% |
+| Eterna Summer | 95.4% | 92.3% | 63.6% |
+| Old Cine | 95.1% | 92.8% | 76.0% |
+| Pacific Blues | 95.0% | 92.6% | 64.4% |
+| Classic Color | 94.8% | 93.9% | 57.7% |
+| Kodak Vericolor Warm | 93.4% | 93.1% | 36.3% |
+| Nostalgia Negative | 92.6% | 88.9% | 79.9% |
+| Timeless Negative | 92.2% | 91.3% | 60.6% |
+| 1970's Summer | 92.0% | 89.2% | 71.3% |
+| Nostalgic Americana | 91.5% | 88.7% | 64.0% |
+| Vintage Cinema | 90.7% | 83.3% | 61.4% |
+| Citrus | 90.2% | 90.1% | 64.0% |
+| Paper Route | 90.0% | 86.7% | 66.7% |
+| Fluorescent Night | 88.7% | 86.1% | 36.8% |
+| Pushed CineStill 800T | 86.8% | 83.4% | 25.8% |
+| Expired ECN-2 100T | 83.9% | 78.2% | 15.6% |
+| Ilford FP4 Plus 125 | 99.9% | 99.4% | 92.8% |
 | Agfa Scala | 99.8% | 99.3% | 95.5% |
-| Blueprint | 99.6% | 99.2% | 57.1% |
-| Silver Morning | 99.5% | 99.5% | 93.6% |
-| Kodak T-Max P3200 | 99.1% | 99.1% | 40.0% |
-| Charcoal | 99.0% | 98.4% | 86.8% |
-| Tea Stain | 98.6% | 98.1% | 27.7% |
-| Kodak Tri-X 400 | 98.4% | 92.7% | 61.2% |
-| Kodak Plus-X 125 | 98.2% | 97.5% | 77.7% |
-| Classic B&W | 89.9% | 87.9% | 69.4% |
-| **Average** | **94.6%** | **92.9%** | **69.9%** |
+| Silver Morning | 99.4% | 99.5% | 93.6% |
+| Blueprint | 99.4% | 99.0% | 57.1% |
+| Kodak Tri-X 400 | 99.0% | 93.1% | 61.2% |
+| Kodak T-Max P3200 | 99.0% | 99.1% | 40.0% |
+| Tea Stain | 98.9% | 98.5% | 27.7% |
+| Charcoal | 98.8% | 98.5% | 86.8% |
+| Kodak Plus-X 125 | 97.6% | 97.1% | 77.7% |
+| Classic B&W | 90.8% | 89.0% | 69.4% |
+| **Average** | **95.9%** | **94.0%** | **69.9%** |
