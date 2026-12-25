@@ -2,7 +2,7 @@
 
 Try Fujifilm film simulations and recipes on your own photos, then save the result or take the filter to Lightroom or Snapseed.
 
-**[Open the app](https://asamgx.github.io/simroll/)**
+**[Open the app](https://simroll.andrewsam.xyz)**
 
 ![The app with a desert photo, half original and half edited](docs/app.png)
 
