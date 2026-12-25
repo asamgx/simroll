@@ -1,56 +1,94 @@
-# Simroll
+<p align="center">
+  <a href="https://simroll.andrewsam.xyz"><img src="docs/banner.png" alt="Simroll: film simulations and recipes for your photos"></a>
+</p>
 
-Try Fujifilm film simulations and recipes on your own photos, then save the result or take the filter to Lightroom or Snapseed.
+<p align="center">
+  <strong><a href="https://simroll.andrewsam.xyz">Open the app</a></strong> &nbsp;|&nbsp;
+  <a href="#how-close-is-it">How close is it?</a> &nbsp;|&nbsp;
+  <a href="#use-the-filters">Use the filters</a> &nbsp;|&nbsp;
+  <a href="CONTRIBUTING.md">Help with photos</a> &nbsp;|&nbsp;
+  <a href="CREDITS.md">Credits</a>
+</p>
 
-**[Open the app](https://simroll.andrewsam.xyz)**
+Simroll recreates Fujifilm's film simulations, and the recipes people build on them, as filters you can use on any photo. Try them in
+the browser, save the result, or take a filter to Lightroom or Snapseed. It is free, and your photos never leave your device.
 
-![The app with a desert photo, half original and half edited](docs/app.png)
+![A desert photo in its original colours and in Velvia, Classic Chrome, Classic Neg., Nostalgic Neg. and Acros + G](docs/looks-day.jpg)
+![An alley at night in its original colours and in the CineStill 800T, Fluorescent Night and Kodak Tri-X 400 recipes](docs/looks-night.jpg)
 
-## What it does
+## What you can do
 
-- 20 film simulations and 53 recipes, with before/after, strength and grain
-- Paste the settings of any other recipe and get a filter for it
-- Opens JPEG, HEIC (in Safari) and RAW photos, and saves a full-size JPEG
-- Filter files for Lightroom (`.xmp`) and Snapseed (`.cube`), one at a time, with steps for each app
-- Runs in the browser. Photos are never uploaded
+- **Try 20 film simulations and 53 recipes** with before/after, strength and grain
+- **Paste any other recipe** as text and get a filter for it
+- **Open JPEG and RAW photos**, and HEIC in Safari, then save a full-size JPEG
+- **Get the filter** for Lightroom (`.xmp`) or Snapseed (`.cube`), with steps for each app
+
+![Three phone screens: choosing a look, getting the filter for Lightroom, and pasting a recipe](docs/phone.png)
+
+## Use the filters
+
+The easiest way is **Get filter** in [the app](https://simroll.andrewsam.xyz). It makes the right file and shows the steps.
+
+The `.cube` files are also in [`filters`](filters), for any editor that opens them. They hold colour only, without grain or clarity, and expect a
+finished JPEG with ordinary colours, not a RAW photo.
 
 ## How close is it?
 
-Match is the share of the picture where the colour difference from a real camera JPEG is hard to see (CIEDE2000 below 2).
+Each filter is compared with a real Fujifilm camera JPEG of the same scene. **Match** is the share of the picture where the colour difference
+is hard to see (CIEDE2000 below 2).
 
 | | Match | Tested on |
 |---|---|---|
-| Film simulations | 98.6% | 13 looks, one scene, one camera (X100VI) |
-| The same looks, separate handheld shots | 95.3% (86.4% before correcting a change of light) | the same scene |
-| Recipes, with clarity | 94.6% | 53 recipes, five scenes, one collection |
-| Recipes, colour only (Snapseed) | 92.9% | the same photos |
-| Recipes pasted as text | 69.9% | the same recipes, each left out of the tuning |
+| Film simulations | **98.6%** | 13 looks, one scene, one camera (X100VI) |
+| The same looks, separate handheld shots | **95.3%** | the same scene (86.4% before correcting a change of light) |
+| Recipes, with clarity | **94.6%** | 53 recipes, five scenes, one collection |
+| Recipes, colour only (Snapseed) | **92.9%** | the same photos |
+| Recipes pasted as text | **69.9%** | the same recipes, each left out of the tuning |
 
-Scores use photos, or parts of photos, that the filter had not seen. They start from a Fujifilm JPEG in Provia, so results on a
-phone JPEG will differ more. Six Acros and Monochrome looks are estimates without a score. Every score is in
-[filters/SCORES.md](filters/SCORES.md).
+These scores use photos, or parts of photos, that the filter had not seen. What they don't tell you:
 
-## What is here
+- They start from a Fujifilm JPEG in Provia. A phone JPEG starts from different colours, so the result will differ more.
+- Six Acros and Monochrome looks are estimates without a score.
+- Only one test scene is at night, and three recipes come out too dark there.
+- Lightroom's own grain and clarity sliders are set by estimate, not measured.
+
+Every score is in [filters/SCORES.md](filters/SCORES.md).
+
+## How it works
+
+1. **Film simulations** start from [abpy's camera profiles](https://github.com/abpy/FujifilmCameraProfiles) and are corrected against camera photos. The black and white looks and Sepia are made
+   from camera photos or estimated from recipes.
+2. **Recipes** are fitted to camera photos of the same five scenes before and after each recipe. Colour goes in a 3D table. Clarity and grain are
+   measured separately, because a table can't hold them.
+3. **Pasted recipes** go through a converter tuned on those 53 recipes. It turns camera settings into a filter.
+4. **RAW photos** are developed to look like Provia first, so the same filters work on them.
+
+## Help make it better
+
+If you have a Fujifilm camera, sample photos help the most: Acros and Monochrome, and anything at night.
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to make a set.
+
+## Run it yourself
+
+```
+cd app && python3 -m http.server
+```
+
+Then open `http://localhost:8000`. There is no build step. `python3 make_standalone.py` packs everything into one HTML file.
 
 | Folder | |
 |---|---|
-| `app` | The web app: plain HTML, CSS and JavaScript, no build step |
+| `app` | The web app: plain HTML, CSS and JavaScript |
 | `filters` | The filters as `.cube` files, their scores, and the tables the app uses |
 | `pipeline` | The Python code that makes and scores the filters |
 | `samples` | Three public domain photos |
 
-To run it on your computer: `cd app && python3 -m http.server`, then open `http://localhost:8000`.
-To pack everything into one HTML file: `python3 make_standalone.py`.
-
-## Help make it better
-
-If you have a Fujifilm camera, sample photos help the most. See [CONTRIBUTING.md](CONTRIBUTING.md).
-
 ## Licence
 
 Code is open source ([MIT](LICENSE)). Filters are free for non-commercial use ([CC BY-NC-SA 4.0](LICENSE-FILTERS.txt)). That covers everything in
-`filters`, `app/data.js` and the tuned numbers in `pipeline/engine.py`. Photos you edit are yours. Other people's work keeps its own licence, listed in
-[CREDITS.md](CREDITS.md).
+`filters`, `app/data.js` and the tuned numbers in `pipeline/engine.py`. Photos you edit are yours.
+
+Simroll stands on other people's work, listed with thanks in [CREDITS.md](CREDITS.md). Each part keeps its own licence.
 
 Not made or approved by Fujifilm, Adobe, Google or any film maker. Their names only describe the looks. If something of yours is
-here and you want the credit changed or the work removed, open an issue and we will do it.
+here and you want the credit changed or the work removed, [open an issue](https://github.com/asamgx/simroll/issues) and we will do it.
