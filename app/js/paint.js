@@ -69,14 +69,22 @@ window.FL = (() => {
     if (window.openRaw && window.isRaw(f.name)) { const r = await window.openRaw(f); use(r.bitmap, r.w, r.h); return set(base(f), f, r.bitmap, r.w, r.h, r) }
     const b = await decode(f); use(b, b.width, b.height); set(base(f), f, null, b.width, b.height); b.close?.()
   }
-  /* opts: strength 0..1, grain 'weak-small'.., clarity -5..5, split 0..1 with from = look on the left (null is the original), crop [x,y,w,h] in 0..1 */
-  function paint(c, look, { strength = 1, grain = 'off', clarity = 0, split = 0, from = null, crop = [0, 0, 1, 1] } = {}) {
+  /* opts: strength 0..1, grain 'weak-small'.., clarity -5..5, split 0..1 with from = look on the left (null is the original), crop [x,y,w,h] in 0..1, moving: keep the
+     grain size of the last picture, because making a new one is too slow while zooming */
+  function paint(c, look, { strength = 1, grain = 'off', clarity = 0, split = 0, from = null, crop = [0, 0, 1, 1], moving = false } = {}) {
     const w = c.width, h = c.height; if (cv.width < w || cv.height < h) { cv.width = Math.max(cv.width, w); cv.height = Math.max(cv.height, h) }
     const a = table(look), b = table(from); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_3D, a); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_3D, b)
-    const W = w / crop[2], H = h / crop[3], long = Math.max(W, H), g = SIZE[(grain || '').split('-')[1]], amount = by[look]?.bw && /^weak/.test(grain) ? .63 : AMOUNT[grain] || 0, cl = by[look]?.cl
-    if (cl) { surroundings(); gl.uniform3fv(u.cl, cl) } if (amount) noise(Math.max(.4, Math.round(g * long * 10) / 10))
+    const z = Math.min(1, Math.max(photo.fullW, photo.fullH) / Math.max(w / crop[2], h / crop[3])), W = z * w / crop[2], H = z * h / crop[3], long = Math.max(W, H), g = SIZE[(grain || '').split('-')[1]], amount = by[look]?.bw && /^weak/.test(grain) ? .63 : AMOUNT[grain] || 0, cl = by[look]?.cl
+    if (cl) { surroundings(); gl.uniform3fv(u.cl, cl) } if (amount && !(moving && speck[0])) noise(Math.max(.4, Math.round(g * long * 10) / 10))
     gl.viewport(0, 0, w, h); gl.uniform4f(u.crop, ...crop); gl.uniform1f(u.k, strength); gl.uniform1f(u.split, split); gl.uniform1f(u.clar, cl ? strength : 0); gl.uniform1f(u.gr, amount && amount * strength * Math.sqrt((g * g + (.45 / 1200) ** 2) / (g * g + (.45 / long) ** 2)) * .01); gl.uniform2f(u.px, W, H)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); c.getContext('2d').drawImage(cv, 0, cv.height - h, w, h, 0, 0, w, h)
+  }
+  // Full screen: swaps in a copy with up to 4096 pixels on the long side, so zooming shows real detail, and puts the small one back after
+  let light = null; async function detail(on) {
+    const long = Math.max(photo.fullW, photo.fullH), bind = () => T.forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t) })
+    if (!on) { if (light) { T.forEach(t => gl.deleteTexture(t)); T = light; light = null; bind() } return }
+    if (light || long <= 2400) return; const src = photo.bitmap || await decode(photo.file), keep = { w: photo.w, h: photo.h, portrait: photo.portrait }, old = T
+    T = []; try { use(src, photo.fullW, photo.fullH, Math.min(4096, gl.getParameter(gl.MAX_TEXTURE_SIZE))); light = old } catch (e) { T.forEach(t => gl.deleteTexture(t)); T = old; bind(); console.warn(e) } finally { Object.assign(photo, keep); if (src !== photo.bitmap) src.close?.() }
   }
   const nameFor = look => `${photo.name} - ${look ? by[look].name : 'Original'}`.replace(/[\/\\:*?"<>|]/g, '-') + '.jpg'
   // The whole photo at its full size, drawn in squares so the graphics chip can cope. -> { blob, w, h, reduced }
@@ -101,5 +109,5 @@ window.FL = (() => {
   const drop = (fn) => { addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', async e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) fn(f) }) }
   const tryOpen = async (f, done) => { try { await open(f); done() } catch (e) { console.warn(e); say(cantOpen(f), 7000) } }
   const favs = new Set(JSON.parse((() => { try { return localStorage.simroll || '[]' } catch { return '[]' } })())), fav = k => { favs.has(k) ? favs.delete(k) : favs.add(k); try { localStorage.simroll = JSON.stringify([...favs]) } catch {} return favs.has(k) }
-  return { SIM, looks, by, photo, sample, open, tryOpen, paint, full, add, remove, finished, nameFor, facts, GROUPS, mix, say, drop, favs, fav }
+  return { SIM, looks, by, photo, sample, open, tryOpen, paint, detail, full, add, remove, finished, nameFor, facts, GROUPS, mix, say, drop, favs, fav }
 })()

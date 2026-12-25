@@ -4,6 +4,7 @@ import { openRaw, RAW } from './raw.js'
 import { parseRecipe, convert } from './convert.js'
 import { readInfo, writeInfo, withInfo } from './exif.js'
 import { infoPage } from './info.js'
+import { fullScreen } from './zoom.js'
 window.openRaw=openRaw;window.isRaw=n=>RAW.test(n)
 const $=s=>document.querySelector(s),D=Math.min(2,devicePixelRatio||1);await document.fonts.load('900 40px Anybody').catch(()=>{});await FL.sample(0);const looks=dress(FL.looks)
 const el=(t,p={},...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e},link=(t,href)=>el('a',{href,target:'_blank',rel:'noopener'},t)
@@ -32,7 +33,7 @@ const PAN=[['#str','#srow'],['#gra','#grow']];PAN.forEach(([b,r])=>$(b).onclick=
 $('#k').oninput=e=>{k=e.target.value/100;$('#srow output').textContent=e.target.value+'%';draw()}
 const w=$('#wrap');let d=null,t;const at=e=>{const r=w.getBoundingClientRect();pos=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width));bar();draw()},hold=v=>{held=v;$('#orig').hidden=!v;draw()}
 w.onpointerdown=e=>{d=e.clientX;w.setPointerCapture(e.pointerId);if(cmp)at(e);else t=setTimeout(()=>hold(true),180)};w.onpointermove=e=>{if(d===null)return;if(cmp)at(e);else if(Math.abs(e.clientX-d)>12&&!held)clearTimeout(t)};w.onpointerup=e=>{if(d===null)return;clearTimeout(t);const m=e.clientX-d,h=held;d=null;if(cmp)return;if(h)hold(false);else if(Math.abs(m)>45)step(m<0?1:-1)};w.onpointercancel=()=>{clearTimeout(t);d=null;if(held)hold(false)};w.oncontextmenu=e=>e.preventDefault()
-addEventListener('keydown',e=>{if(e.target.type==='range'||S.open)return;if(e.key==='ArrowRight'){step(1);e.preventDefault()}if(e.key==='ArrowLeft'){step(-1);e.preventDefault()}})
+addEventListener('keydown',e=>{if(e.target.type==='range'||S.open||$('#full').open)return;if(e.key==='ArrowRight'){step(1);e.preventDefault()}if(e.key==='ArrowLeft'){step(-1);e.preventDefault()}})
 
 // The sheet: get the filter, read about it, or choose a photo
 const S=$('#sheet'),close=()=>el('button',{className:'b',onclick:()=>S.close()},'Close'),fill=(...c)=>{S.classList.remove('wide');S.replaceChildren(el('div',{className:'in'},...c));if(!S.open)S.showModal();S.scrollTop=0};S.onclick=e=>{if(e.target===S)S.close()}
@@ -97,5 +98,7 @@ $('#save').onclick=async()=>{
   }catch(e){console.error(e);info.textContent='That didn’t work. Try a smaller photo.'}
 }
 const PAGES=['about','accuracy','credits'],info=v=>{fill(...infoPage(v,{el,link,h,p,close,looks,go:info}));S.classList.add('wide');history.replaceState(null,'','#'+v)};$('#info-b').onclick=()=>info('about');S.addEventListener('close',()=>{if(PAGES.includes(location.hash.slice(1)))history.replaceState(null,'',location.pathname+location.search)});const route=()=>{const v=location.hash.slice(1);if(PAGES.includes(v))info(v)};addEventListener('hashchange',route)
+w.addEventListener('pointerdown',()=>w.classList.add('drag'));for(const e of['pointerup','pointercancel','lostpointercapture'])w.addEventListener(e,()=>w.classList.remove('drag'))
+fullScreen({look:()=>cur,opts,step,done:size})
 addEventListener('resize',size);show(0);choose(cur,true);size();new ResizeObserver(size).observe($('#stage'));for(const r of(store('simroll-recipes')||[]).reverse())await build(r).catch(e=>console.warn('Saved recipe skipped',e))
 counts();if(kind===1)tray(chip);route();window.ready=1

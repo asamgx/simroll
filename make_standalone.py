@@ -7,7 +7,7 @@ import zlib
 from pathlib import Path
 
 APP = Path(__file__).parent / 'app'
-ORDER = ['art', 'files', 'raw', 'convert', 'exif', 'info']
+ORDER = ['art', 'files', 'raw', 'convert', 'exif', 'info', 'zoom']
 
 
 def b64(data):

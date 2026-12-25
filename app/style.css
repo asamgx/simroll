@@ -38,3 +38,9 @@ dialog{border:0;padding:0;color:inherit;background:#fff;width:100%;max-width:non
 @media(max-width:379px){header{gap:4px}header div{gap:5px}.gh{width:40px}}
 h1 svg{height:.63em;vertical-align:-.02em;margin:0 .05em;fill:currentColor}
 @media(min-width:380px) and (max-width:430px){header{gap:6px}header div{gap:6px}header .b{padding:0 11px}header .gh{padding:0}}
+#big{position:absolute;right:10px;bottom:10px;width:44px;padding:0;background:#fff;display:grid;place-items:center;cursor:pointer}#big svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.6}
+#full{width:100vw;height:100dvh;max-height:none;margin:0;background:var(--bg);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}#full canvas{position:absolute;inset:0;margin:auto;cursor:grab}
+#full .b{background:#fff}#full .b:active{background:var(--ink);color:#fff}#fo{left:var(--p);top:max(12px,env(safe-area-inset-top))}#fx{position:absolute;right:var(--p);top:max(10px,env(safe-area-inset-top))}
+#fb{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:8px;padding:10px var(--p) max(12px,env(safe-area-inset-bottom));background:var(--bg)}#fb span{flex:1}#fb strong{font-weight:850;font-size:16px;line-height:1.1;text-align:center;min-width:0}#fp,#fq{width:44px;padding:0;font:700 24px/1 system-ui}#fz{min-width:86px}
+@media(max-width:560px){#fb{flex-wrap:wrap}#fb strong{flex:1 0 calc(100% - 110px)}#fb span{display:none}#fh,#fz{flex:1}}
+#bar{opacity:.45;transition:opacity .15s}#wrap.drag #bar{opacity:1}
