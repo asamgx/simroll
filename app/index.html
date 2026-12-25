@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Simroll: film simulations and recipes for your photos</title>
+<meta name="description" content="Try film simulations and camera recipes on your own photos, then take them to Lightroom or Snapseed.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+<body>
+<header><h1 aria-label="Simroll">Simr<svg viewBox="6 6 84 84" aria-hidden="true"><circle cx="48" cy="48" r="42"/><circle cx="48" cy="48" r="28" fill="#f7bd28"/><circle cx="48" cy="48" r="14" fill="#e2402b"/></svg>ll</h1><div><button class="b" id="openb">Photo</button><button class="b" id="save">Save</button><button class="b" id="info-b">Info</button><a class="b gh" href="https://github.com/asamgx/simroll" target="_blank" rel="noopener" aria-label="Simroll on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a></div></header>
+<div id="stage"><div id="wrap" class="cmp"><canvas id="photo"></canvas><div id="cmpui"><div id="bar"></div><span class="tag l">Original</span><span class="tag r">Edited</span></div><span class="tag l" id="orig" hidden>Original</span></div></div>
+<div id="info"><div class="t"><div><h2 id="nm"></h2></div><button class="b f" id="get">Get filter</button></div>
+<div id="mid" class="idle"><div id="sub"><span></span><button class="link" id="about">About</button></div><div id="srow" hidden><input id="k" type="range" min="0" max="100" value="100" aria-label="Strength"><output>100%</output></div><div id="grow" class="seg" role="group" aria-label="Grain" hidden></div></div>
+<div class="t"><button class="b" id="cmp" aria-pressed="true">Before / after</button><button class="b" id="str" aria-pressed="false">Strength</button><button class="b" id="gra" aria-pressed="false">Grain</button></div></div>
+<div id="pick"><div id="kinds" role="group" aria-label="Type"></div><div id="chips" role="group" aria-label="Category"></div><div id="tray"></div></div><input type="file" id="file" accept="image/*,.heic,.heif,.dng,.raf,.cr2,.cr3,.nef,.arw,.orf,.rw2,.pef,.srw" hidden>
+<dialog id="sheet"></dialog>
+<script src="data.js"></script>
+<script src="js/paint.js"></script>
+<script type="module" src="js/app.js"></script>
+</html>

@@ -1,0 +1,39 @@
+"""Step 7. The list of looks for the web app, with a small table of each for instant previews: app/data.js."""
+import base64
+import json
+
+import numpy as np
+
+from colour import lattice, lookup
+from paths import FILTERS, LAB
+
+APP = FILTERS / 'app'
+NAMES = {'eterna-bleach': 'Bleach Bypass', 'reala-ace-cn': 'Reala Ace recipe'}
+GREY = ('acros', 'mono', 'sepia')
+
+
+def small(key):
+    grid = lattice(17)
+    if key != 'provia':
+        t = np.fromfile(APP / f'{key}.bin', '<u2') / 65535
+        n = round((len(t) / 3) ** (1 / 3))
+        grid = lookup(t.reshape(n, n, n, 3), grid)
+    return base64.b64encode((np.clip(grid, 0, 1).transpose(2, 1, 0, 3) * 255 + .5).astype(np.uint8).tobytes()).decode()
+
+
+if __name__ == '__main__':
+    index, tags = json.loads((APP / 'index.json').read_text()), json.loads((LAB / 'pipeline/tags.json').read_text())
+    looks = [dict(id=v['id'], name=NAMES.get(v['id'], v['name']), film=True, sim=v['id'], bw=v['id'].startswith(GREY), base=v['base'],
+                  match=(v['score'] or {}).get('match'), handheld=(v['handheldEven'] or {}).get('match'),
+                  estimated=v['evidence'] == 'estimated', lut=small(v['id'])) for v in index['looks']]
+    for r in index['recipes']:
+        s = r['settings']
+        looks.append(dict(id=r['id'], name=NAMES.get(r['id'], r['name']), by=r['by'], url=r['url'], sim=s['sim'], grain=s['grain'],
+                          clarity=s['clarity'], s=s, bw=s['sim'].startswith(GREY), match=r['score']['match'], colour=r['colourOnly']['match'],
+                          converter=r['converter']['match'], tags=tags.get(r['id'], []), cl=np.round(r['clarity'], 4).ravel().tolist(), lut=small(r['id'])))
+    # For pasted recipes: the average clarity weights for one step of the camera's setting
+    c, w = (np.array([v(r) for r in index['recipes']]) for v in (lambda r: r['settings']['clarity'], lambda r: np.ravel(r['clarity'])))
+    data = dict(looks=looks, clarity=np.round(c @ w / (c @ c), 5).tolist(), names=['Desert', 'Yellow houses', 'Osaka alley'],
+                samples=['samples/desert.jpg', 'samples/yellow-houses.jpg', 'samples/osaka-alley.jpg'])
+    (LAB / 'app/data.js').write_text('window.DATA=' + json.dumps(data, separators=(',', ':')))
+    print(len(looks), 'looks')
