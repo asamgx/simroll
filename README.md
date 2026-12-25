@@ -50,7 +50,7 @@ These scores use photos, or parts of photos, that the filter had not seen. What 
 - They start from a Fujifilm JPEG in Provia. A phone JPEG starts from different colours, so the result will differ more.
 - Six Acros and Monochrome looks are estimates without a score.
 - Only one test scene is at night, and three recipes come out too dark there.
-- Lightroom's own grain and clarity sliders are set by estimate, not measured.
+- In Lightroom, grain strength is matched to the camera from a few test exports. Clarity is only partly matched, because Lightroom's works differently.
 
 Every score is in [filters/SCORES.md](filters/SCORES.md).
 

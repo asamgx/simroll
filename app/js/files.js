@@ -22,24 +22,27 @@ function md5(b) {
 }
 const ABC = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ.-:+=^!/*?`'|()[]{}@%$#"   // Adobe DNG SDK's base-85 alphabet
 function b85(b) { const o = []; for (let i = 0; i < b.length; i += 4) { const n = Math.min(4, b.length - i); let v = 0; for (let k = n - 1; k >= 0; k--) v = v * 256 + b[i + k]; for (let k = 0; k <= n; k++) { o.push(ABC[v % 85]); v = Math.floor(v / 85) } } return o.join('') }
-// Rough equivalents of Fuji's settings on Lightroom's own sliders. Not measured against Lightroom yet.
-const LRGRAIN = { 'weak-small': [15, 20], 'weak-large': [20, 32], 'strong-small': [25, 20], 'strong-large': [35, 32] }
-export async function xmpText(T, name, { grain = 'off', clarity = 0, group = 'Fuji recipes', kind = 'preset', tableIn = 'top' } = {}) {
+// Lightroom slider values [amount, size] that give the camera's grain strength, measured on three grain exports from Lightroom on a phone.
+// Lightroom's grain is a little finer than the camera's at these sizes. The camera's weak grain is stronger in black and white.
+const LRGRAIN = { 'weak-small': [10, 20], 'weak-large': [19, 32], 'strong-small': [26, 20], 'strong-large': [37, 32] }, LRGRAIN_BW = { ...LRGRAIN, 'weak-small': [19, 20], 'weak-large': [22, 32] }
+// Lightroom's clarity works differently and changes more of the photo. These values leave the smallest difference from the camera's.
+const lrClarity = v => Math.round(v * (v > 0 ? 2 : 4))
+export async function xmpText(T, name, { grain = 'off', clarity = 0, bw = false, group = 'Fuji recipes', kind = 'preset', tableIn = 'top' } = {}) {
   const n = 32, b = new Uint8Array(16 + n ** 3 * 6 + 28), V = new DataView(b.buffer), id = i => Math.floor((i * 65535 + (n >> 1)) / (n - 1)); [1, 1, 3, n].forEach((v, i) => V.setUint32(i * 4, v, true)); let p = 16
   for (let r = 0; r < n; r++) for (let g = 0; g < n; g++) for (let u = 0; u < n; u++) tri(T, r / (n - 1), g / (n - 1), u / (n - 1)).forEach((v, c) => { V.setUint16(p, Math.round(Math.max(0, Math.min(1, v)) * 65535) - id([r, g, u][c]) & 65535, true); p += 2 })
   ;[0, 1, 0].forEach(v => { V.setUint32(p, v, true); p += 4 }); V.setFloat64(p, 0, true); V.setFloat64(p + 8, 2, true)   // sRGB in and out, amount 0-200%
   const z = new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer()), pack = new Uint8Array(z.length + 4); new DataView(pack.buffer).setUint32(0, b.length, true); pack.set(z, 4)
   const h = md5(b), enc = new TextEncoder(), uid = t => md5(enc.encode('simroll1' + t + h))   // new ids whenever the layout changes, or Lightroom skips the file as a duplicate
-  const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'), sign = v => (v > 0 ? '+' : '') + v, [ga, gs] = LRGRAIN[grain] || [0, 25]
+  const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'), sign = v => (v > 0 ? '+' : '') + v, [ga, gs] = (bw ? LRGRAIN_BW : LRGRAIN)[grain] || [0, 25]
   const attrs = (o, pad) => Object.entries(o).map(([k, v]) => `\n${pad}crs:${k}="${v}"`).join(''), alt = (t, v, p) => `\n${p}<crs:${t}>\n${p} <rdf:Alt>\n${p}  <rdf:li xml:lang="x-default"${v ? `>${esc(v)}</rdf:li>` : '/>'}\n${p} </rdf:Alt>\n${p}</crs:${t}>`
   // Same fields and order as files saved by Lightroom, which keep the table at the top and only refer to it inside the look.
   // Lightroom said it imported earlier layouts but never showed them.
   const top = (type, id, more) => ({ PresetType: type, Cluster: '', UUID: uid(id), SupportsAmount2: 'False', SupportsAmount: 'False', SupportsColor: 'True', SupportsMonochrome: 'True', SupportsHighDynamicRange: 'True', SupportsNormalDynamicRange: 'True', SupportsSceneReferred: 'True', SupportsOutputReferred: 'True', RequiresRGBTables: 'False', ShowInPresets: 'True', ShowInQuickActions: 'False', CameraModelRestriction: '', Copyright: '', ContactInfo: '', Version: '15.4', CompatibleVersion: '251920384', ProcessVersion: '15.4', ...more, HasSettings: 'True' })
-  const use = { ConvertToGrayscale: 'False', RGBTable: h }, data = { ['Table_' + h]: b85(pack) }, sliders = { Clarity2012: sign(Math.round(clarity * 7)), GrainAmount: ga, GrainSize: gs, GrainFrequency: 50 }
+  const use = { ConvertToGrayscale: 'False', RGBTable: h }, data = { ['Table_' + h]: b85(pack) }, sliders = { Clarity2012: sign(lrClarity(clarity)), GrainAmount: ga, GrainSize: gs, GrainFrequency: 50 }
   const look = `\n   <crs:Look>\n    <rdf:Description${attrs({ Name: esc(name), Amount: 1, UUID: uid('look' + group + name), SupportsAmount: 'false', SupportsMonochrome: 'true', SupportsOutputReferred: 'true' }, '     ')}>${alt('Group', group, '     ')}\n     <crs:Parameters>\n      <rdf:Description${attrs({ Version: '15.4', ProcessVersion: '15.4', ...use, ...(tableIn === 'look' ? data : {}) }, '       ')}/>\n     </crs:Parameters>\n    </rdf:Description>\n   </crs:Look>`
   // kind: 'profile' (colour only) and 'sliders' (grain and clarity only) both show up in Lightroom. 'preset', all in one, imports but stays hidden.
   // 'one' is a profile that also carries grain and clarity: being tested.
-  const head = kind === 'one' ? top('Look', 'one' + group + name + grain + clarity, { ...sliders, ...use, ...data }) : kind === 'profile' ? top('Look', 'look' + group + name, { ...use, ...data }) : top('Normal', kind + group + name + grain + clarity, { ...sliders, ...(kind === 'preset' && tableIn === 'top' ? data : {}) })
+  const head = kind === 'one' ? top('Look', 'one' + group + name + grain + clarity, { ...sliders, ...use, ...data }) : kind === 'profile' ? top('Look', 'look' + group + name, { ...use, ...data }) : top('Normal', kind + group + name + ga + '/' + gs + '/' + lrClarity(clarity), { ...sliders, ...(kind === 'preset' && tableIn === 'top' ? data : {}) })
   return `<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Simroll">\n <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">\n  <rdf:Description rdf:about=""\n    xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/"${attrs(head, '   ')}>${alt('Name', name, '   ')}${alt('ShortName', '', '   ')}${alt('SortName', '', '   ')}${alt('Group', group, '   ')}${alt('Description', '', '   ')}${kind === 'preset' ? look : ''}\n  </rdf:Description>\n </rdf:RDF>\n</x:xmpmeta>\n`
 }
 const CRC = Int32Array.from({ length: 256 }, (_, i) => { for (let k = 0; k < 8; k++) i = i & 1 ? i >>> 1 ^ 0xEDB88320 : i >>> 1; return i })
@@ -62,5 +65,5 @@ export async function filterFile(kind, look, grain, clarity) {
   if (kind === 'snapseed') return [name + '.cube', xml(cubeText(grow(T), look.name))]
   if (kind === 'snapseed-dng') { const B = await table('snapseed-dng-base'); return [name + ' DNG.cube', xml(cubeText(each(33, (...c) => tri(T, ...tri(B, ...c))), look.name + ' DNG'))] }
   if (kind === 'lightroom') return [name + ' - profile.xmp', xml(await xmpText(T, look.name, { group: 'Simroll', kind: 'profile' }))]
-  return [name + ' - preset.xmp', xml(await xmpText(T, look.name, { grain, clarity, group: 'Simroll: grain + clarity', kind: 'sliders' }))]
+  return [name + ' - preset.xmp', xml(await xmpText(T, look.name, { grain, clarity, bw: look.bw, group: 'Simroll: grain + clarity', kind: 'sliders' }))]
 }
