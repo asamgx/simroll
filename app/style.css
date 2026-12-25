@@ -44,3 +44,5 @@ h1 svg{height:.63em;vertical-align:-.02em;margin:0 .05em;fill:currentColor}
 #fb{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:8px;padding:10px var(--p) max(12px,env(safe-area-inset-bottom));background:var(--bg)}#fb span{flex:1}#fb strong{font-weight:850;font-size:16px;line-height:1.1;text-align:center;min-width:0}#fp,#fq{width:44px;padding:0;font:700 24px/1 system-ui}#fz{min-width:86px}
 @media(max-width:560px){#fb{flex-wrap:wrap}#fb strong{flex:1 0 calc(100% - 110px)}#fb span{display:none}#fh,#fz{flex:1}}
 #bar{opacity:.45;transition:opacity .15s}#wrap.drag #bar{opacity:1}
+/* Things on top of the photo stay see-through, so the photo gets the attention */
+.tag,#big,#full #fx{background:#ffffff8c}#big,#full #fx{border-color:transparent}#big:focus-visible,#full #fx:focus-visible{background:#fff}@media(hover:hover){#big:hover,#full #fx:hover{background:#fff}}#big:active,#full #fx:active{background:var(--ink)}
