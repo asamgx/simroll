@@ -1,8 +1,10 @@
 """Step 7. The list of looks for the web app, app/data.js, and a small table of each for instant previews, app/previews.js."""
 import base64
+import io
 import json
 
 import numpy as np
+from PIL import Image, ImageFilter
 
 from colour import lattice, lookup
 from paths import FILTERS, LAB
@@ -19,6 +21,14 @@ def small(key, steps=9):
         n = round((len(t) / 3) ** (1 / 3))
         grid = lookup(t.reshape(n, n, n, 3), grid)
     return (np.clip(grid, 0, 1).transpose(2, 1, 0, 3) * 255 + .5).astype(np.uint8)
+
+
+def blurred(path):
+    """A tiny, blurred copy, shown while the real picture loads."""
+    picture, out = Image.open(LAB / path).convert('RGB'), io.BytesIO()
+    picture = picture.filter(ImageFilter.GaussianBlur(picture.width / 22))
+    picture.resize((48, round(48 * picture.height / picture.width)), Image.LANCZOS).save(out, 'JPEG', quality=70)
+    return 'data:image/jpeg;base64,' + base64.b64encode(out.getvalue()).decode()
 
 
 if __name__ == '__main__':
@@ -45,5 +55,6 @@ if __name__ == '__main__':
     data = dict(looks=looks, clarity=np.round(c @ w / (c @ c), 5).tolist(), names=['Desert', 'Yellow houses', 'Osaka alley'],
                 samples=['samples/desert.jpg', 'samples/yellow-houses.jpg', 'samples/osaka-alley.jpg'],
                 thumbs=['samples/small/desert.jpg', 'samples/small/yellow-houses.jpg', 'samples/small/osaka-alley.jpg'])
+    data['blurs'] = [blurred(v) for v in data['thumbs']]
     (LAB / 'app/data.js').write_text('window.DATA=' + json.dumps(data, separators=(',', ':')))
     print(len(looks), 'looks')
