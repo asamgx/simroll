@@ -22,6 +22,7 @@ the browser, save the result, or take a filter to Lightroom or Snapseed. It is f
 - **Paste any other recipe** as text and get a filter for it
 - **Open JPEG and RAW photos**, and HEIC in Safari, then save a full-size JPEG
 - **Get the filter** for Lightroom (`.xmp`) or Snapseed (`.cube`), with steps for each app
+- **Share a look** with its own link, such as [simroll.andrewsam.xyz/kodak-gold-200](https://simroll.andrewsam.xyz/kodak-gold-200), and star your favourites
 
 ![Three phone screens: choosing a look, getting the filter for Lightroom, and pasting a recipe](docs/phone.png)
 
@@ -86,7 +87,7 @@ Then open `http://localhost:8000`. The app needs no build step. `python3 make_pa
 ## Licence
 
 Code is open source ([MIT](LICENSE)). Filters are free for non-commercial use ([CC BY-NC-SA 4.0](LICENSE-FILTERS.txt)). That covers everything in
-`filters`, `app/data.js` and the tuned numbers in `pipeline/engine.py`. Photos you edit are yours.
+`filters`, `app/data.js`, `app/previews.js` and the tuned numbers in `pipeline/engine.py`. Photos you edit are yours.
 
 Simroll stands on other people's work, listed with thanks in [CREDITS.md](CREDITS.md). Each part keeps its own licence.
 
