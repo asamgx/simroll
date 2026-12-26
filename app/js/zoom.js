@@ -9,6 +9,7 @@ export function fullScreen({ look, opts, step, done }) {
     const cw = Math.round(w * D), ch = Math.round(h * D); if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; c.style.width = w + 'px'; c.style.height = h + 'px' } c.style.bottom = innerHeight - a.h + 'px'
     FL.paint(c, held ? null : look().id, { ...(held ? {} : opts()), crop: [x - p / 2, y - q / 2, p, q], moving }); $('#fn').textContent = look().name; $('#fz').textContent = z > 1.01 ? 'Fit' : 'Zoom in'; $('#fo').hidden = !held
   }
+  addEventListener('look', () => draw(false))
   const soon = () => { wait ||= requestAnimationFrame(() => draw(true)); clearTimeout(rest); rest = setTimeout(() => draw(false), 160) }
   function zoom(to, px, py) {   // keeps the spot under the finger where it is
     const a = area(), f = fit(), dx = px - a.w / 2, dy = py - a.h / 2; to = limit(to, 1, most()); x += dx / (f.w * z) - dx / (f.w * to); y += dy / (f.h * z) - dy / (f.h * to); z = to; soon()

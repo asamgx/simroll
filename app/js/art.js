@@ -6,8 +6,6 @@ const GROUND = [['#1d46d8', PAPER, ['#8fd3f0', '#f7a1bb', '#f7bd28']], ['#0b5d6e
   ['#f5852f', NAVY, ['#4a1330', '#fff', '#1d46d8']], ['#e2402b', PAPER, ['#f9b9c6', '#4a1330', '#f7bd28']], ['#741b3b', PAPER, ['#f5852f', '#f7a1bb', '#8cc9ea']]]
 const GREY = [['#15142e', PAPER, ['#fff', '#8b909a']], ['#fff', NAVY, ['#15142e', '#a9adb5']], ['#80858f', NAVY, ['#15142e', '#fff']], ['#c5c9d0', NAVY, ['#fff', '#15142e']]]
 export function dress(looks) {
-  const warm = l => { const b = atob(l.lut), p = (8 + 8 * 17 + 8 * 289) * 3; return b.charCodeAt(p) - b.charCodeAt(p + 2) }
-  for (const l of looks) l.warm = warm(l)
   // Box colours are fixed in pipeline/boxes.json, so a box keeps its look when its filter is improved
   for (const l of looks) { const [g, t, a] = (l.bw ? GREY : GROUND)[l.box[0]]; l.ink = { g, t, a: a[l.box[1]] } }
   return looks

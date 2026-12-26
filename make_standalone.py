@@ -46,14 +46,16 @@ if __name__ == '__main__':
     out = Path(sys.argv[1] if len(sys.argv) > 1 else 'simroll.html')
     data = json.loads((APP / 'data.js').read_text()[len('window.DATA='):])
     data['samples'] = ['data:image/jpeg;base64,' + b64((APP / s).read_bytes()) for s in data['samples']]
+    data['thumbs'] = ['data:image/jpeg;base64,' + b64((APP / s).read_bytes()) for s in data['thumbs']]
+    luts = (APP / 'previews.js').read_text()
     bins = {f.stem: b64(zlib.compress(f.read_bytes(), 9)) for f in sorted((APP / 'filters').glob('*.bin'))}
     converter = [json.loads((APP / f'filters/{n}.json').read_text()) for n in ('converter', 'index')]
     css = (APP / 'style.css').read_text().replace('fonts/anybody.woff2', 'data:font/woff2;base64,' + b64((APP / 'fonts/anybody.woff2').read_bytes()))
-    html = (APP / 'index.html').read_text()
+    html = re.sub(r'<!-- Load together.*?<!-- end -->\n', '', (APP / 'index.html').read_text(), flags=re.S)
     for old, new in [
         ('href="icon.svg"', 'href="data:image/svg+xml;base64,' + b64((APP / 'icon.svg').read_bytes()) + '"'),
         ('<link rel="stylesheet" href="style.css">', f'<style>{css}</style>'),
-        ('<script src="data.js"></script>', script('window.DATA=' + json.dumps(data) + ';window.BINS=' + json.dumps(bins) + ';window.CONVERTER=' + json.dumps(converter)
+        ('<script src="data.js"></script>', script(luts + ';window.DATA=' + json.dumps(data) + ';window.BINS=' + json.dumps(bins) + ';window.CONVERTER=' + json.dumps(converter)
                                                    + f';window.RAWFILES={{worker:URL.createObjectURL(new Blob([Uint8Array.from(atob("{worker()}"),c=>c.charCodeAt(0))],{{type:"text/javascript"}}))}}')),
         ('<script src="js/paint.js"></script>', script((APP / 'js/paint.js').read_text())),
         ('<script type="module" src="js/app.js"></script>', script('const M = {}\n' + ''.join(map(module, ORDER)) + imports((APP / 'js/app.js').read_text()), ' type="module"')),

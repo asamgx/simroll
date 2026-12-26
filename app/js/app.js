@@ -6,14 +6,15 @@ import { readInfo, writeInfo, withInfo } from './exif.js'
 import { infoPage } from './info.js'
 import { fullScreen } from './zoom.js'
 window.openRaw=openRaw;window.isRaw=n=>RAW.test(n)
-const $=s=>document.querySelector(s),D=Math.min(2,devicePixelRatio||1);await document.fonts.load('900 40px Anybody').catch(()=>{});await FL.sample(0);const looks=dress(FL.looks)
+const $=s=>document.querySelector(s),D=Math.min(2,devicePixelRatio||1);await document.fonts.load('900 40px Anybody').catch(()=>{});const looks=dress(FL.looks)
 const el=(t,p={},...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e},link=(t,href)=>el('a',{href,target:'_blank',rel:'noopener'},t)
 const has=(...t)=>l=>t.some(x=>l.tags?.includes(x)),colour=l=>!l.bw,bw=l=>l.bw,FILM=/kodak|kodachrome|fujicolor|superia|cinestill|ilford|agfa|portra|ektachrome|ecn-2|t-max/i
 const mine=l=>l.mine,fav=l=>FL.favs.has(l.id),KINDS=[['Film simulations',l=>l.film,[['All',()=>1],['Favourites',fav],['Colour',colour],['Black and white',bw]]],['Recipes',l=>!l.film,[['All',()=>1],['Favourites',fav],['Yours',mine],['Classic films',l=>FILM.test(l.name)],['Daylight',has('daylight')],['Portrait',has('portrait')],['Night and indoor',has('night','indoor')],['Black and white',bw]]]]
 let cur=looks.find(l=>l.id==='classic-chrome'),k=1,cmp=true,pos=.5,held=false,list=looks,kind=0,chip=0,grain='recipe'
 const wide=matchMedia('(min-width:900px)'),art=(l,w=200)=>{const c=el('canvas',{width:w,height:w*1.36});front(c.getContext('2d'),l,0,0,w,w*1.36);return c},box=l=>el('button',{ariaLabel:l.name,onclick:()=>choose(l)},art(l)),boxes=new Map(looks.map(l=>[l,box(l)])),newBox=el('button',{className:'new',onclick:()=>pasteSheet()},'Paste a recipe')
 const grainOf=()=>{const own=FL.mix(cur).grain;return grain==='recipe'?own:grain==='off'?'off':grain+'-'+(own.split('-')[1]||'small')},opts=()=>({...FL.mix(cur),grain:grainOf(),strength:k})
-function draw(){FL.paint($('#photo'),held?null:cur.id,held?{}:{...opts(),split:cmp?pos:0})}
+let ready=false   // false until the first photo is there
+function draw(){if(ready)FL.paint($('#photo'),held?null:cur.id,held?{}:{...opts(),split:cmp?pos:0})}
 function size(){const s=$('#stage'),cs=getComputedStyle(s),W=s.clientWidth-parseFloat(cs.paddingLeft)*2,H=s.clientHeight,z=Math.min(W/FL.photo.w,H/FL.photo.h),w=Math.floor(FL.photo.w*z),h=Math.floor(FL.photo.h*z),c=$('#photo');if(w<2||h<2)return;c.width=w*D;c.height=h*D;c.style.width=w+'px';c.style.height=h+'px';bar();draw();name()}
 const bar=()=>$('#bar').style.left=pos*100+'%',name=()=>{const e=$('#nm');e.textContent=cur.name;e.style.fontSize='100px';const w=e.offsetWidth,max=e.parentNode.clientWidth;e.style.fontSize=Math.min(wide.matches?40:30,max/w*100)+'px'}
 const GR=[['recipe','As recipe'],['off','Off'],['weak','Weak'],['strong','Strong']]
@@ -23,7 +24,9 @@ const NIGHT=l=>l.tags?.includes('night')&&!l.bw&&l.s?.r<=-6
 // With red at -9 the camera brightened our one night test photo by about 15%, which a filter can't know
 const LIFT=['pushed-cinestill-800t','expired-ecn2-100t','classic-bw']
 const star=()=>$('#star').setAttribute('aria-pressed',fav(cur));$('#star').onclick=()=>{FL.fav(cur.id);star();if(chip===1)tray(1)}
-function choose(l,scroll){cur=l;star();name();grains();$('#sub span').textContent=l.film?(l.estimated?'Film simulation, estimated':'Film simulation'):NIGHT(l)?'Made for night. Turns daylight teal.':FL.facts(l)+(l.by?`. By ${l.by}`:'');for(const[x,b]of boxes)b.setAttribute('aria-pressed',x===l);draw();table(l.id).then(t=>{FL.full(l.id,t);if(cur===l)draw()}).catch(()=>{});if(scroll){const b=boxes.get(l),t=$('#tray');wide.matches?t.scrollTop=b.offsetTop-t.clientHeight/2+58:t.scrollLeft=b.offsetLeft-t.clientWidth/2+43}}
+// Says so on the photo when a look takes a moment to arrive
+let late;const edited=()=>{clearTimeout(late);const t=$('#cmpui .r');t.textContent='Edited';if(!FL.has(cur.id))late=setTimeout(()=>{if(!FL.has(cur.id))t.textContent='Loading…'},250)}
+function choose(l,scroll){cur=l;star();name();grains();$('#sub span').textContent=l.film?(l.estimated?'Film simulation, estimated':'Film simulation'):NIGHT(l)?'Made for night. Turns daylight teal.':FL.facts(l)+(l.by?`. By ${l.by}`:'');for(const[x,b]of boxes)b.setAttribute('aria-pressed',x===l);draw();edited();table(l.id).then(t=>{FL.full(l.id,t);if(cur===l){edited();draw();dispatchEvent(new Event('look'))}}).catch(()=>{if(cur===l&&!FL.has(l.id)){clearTimeout(late);$('#cmpui .r').textContent='Not loaded';FL.say('That look didn’t load. Check your connection and tap it again.',5000)}});if(scroll){const b=boxes.get(l),t=$('#tray');wide.matches?t.scrollTop=b.offsetTop-t.clientHeight/2+58:t.scrollLeft=b.offsetLeft-t.clientWidth/2+43}}
 const press=(box,i)=>[...box.children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j))
 function tray(i){chip=i;list=looks.filter(l=>KINDS[kind][1](l)&&KINDS[kind][2][i][1](l));$('#tray').replaceChildren(...(kind===1&&(i===0||i===2)?[newBox]:[]),...list.map(l=>boxes.get(l)),...(i===1&&!list.length?[el('p',{className:'none'},'Tap the star next to a name to keep it here.')]:[]));press($('#chips'),i);$('#tray').scrollTo(0,0);if(list.includes(cur))choose(cur,true)}
 function show(i){kind=i;press($('#kinds'),i);$('#chips').replaceChildren(...KINDS[i][2].map(([t],j)=>el('button',{onclick:()=>tray(j)},t)));$('#chips').scrollTo(0,0);tray(0)}
@@ -65,7 +68,7 @@ function pasteSheet(){
     if(found.length<2)return bad('Only the film simulation was found. Paste the other settings too, one per line.')
     const lim=(k,a,b)=>{s[k]=Math.max(a,Math.min(b,s[k]))};lim('hl',-2,4);lim('sh',-2,4);lim('col',-4,4);lim('clarity',-5,5);lim('r',-9,9);lim('b',-9,9);if(s.wb==='kelvin')lim('kelvin',2500,10000)
     if(!go.dataset.ok){const miss=Object.keys(LABEL).filter(k=>!found.includes(k)&&!(k==='col'&&/^(acros|mono|sepia)/.test(s.sim)));out.replaceChildren(h('This is what we read'),settings({s,bw:/^(acros|mono|sepia)/.test(s.sim)}),...(miss.length?[el('p',{className:'note'},`Not found, so left at the camera’s default: ${miss.map(k=>LABEL[k]).join(', ')}.`)]:[]));go.dataset.ok=1;go.textContent='Make the filter';out.scrollIntoView({block:'nearest'});return}
-    go.disabled=true;try{const link=/^https?:\/\//.test(url.value.trim())?url.value.trim():'',l=await build({id:'mine-'+Date.now().toString(36),name:nm.value.trim()||'My recipe',url:link,s});keep();S.close();counts();show(1);choose(l,true)}catch(e){console.error(e);bad('That didn’t work. Check your connection and try again.')}go.disabled=false
+    go.disabled=true;go.textContent='Making the filter…';try{const link=/^https?:\/\//.test(url.value.trim())?url.value.trim():'',l=await build({id:'mine-'+Date.now().toString(36),name:nm.value.trim()||'My recipe',url:link,s});keep();S.close();counts();show(1);choose(l,true)}catch(e){console.error(e);bad('That didn’t work. Check your connection and try again.')}go.disabled=false;go.textContent='Make the filter'
   }
   fill(el('div',{className:'top'},el('div',{},el('h2',{},'Paste a recipe'),p('Copy the settings from any Fujifilm recipe and paste them here.')),close()),lab('Settings',text),text,lab('Name',nm),nm,lab('Link to the recipe (optional)',url),url,out,go)
 }
@@ -89,23 +92,38 @@ function sheet(view){
   :[dl('snapseed','Download for JPEG photos'),dl('snapseed-dng','Download for RAW photos (DNG)'),h('How to add it'),steps('Update Snapseed to version 4.2 or later.','In Snapseed, open the menu, choose Manage Looks, and import the downloaded file.',`Open a photo, go to Looks and tap “${l.name}”.`,'For a DNG, tap ✓ on the first screen without changing anything, then use the look that ends in DNG.'),el('p',{className:'note'},two?`A Snapseed look holds colour only. ${g!=='off'?`Add grain (${GN}) yourself with the Grainy Film tool.`:''}${cl?` This recipe also has clarity ${sg(cl)}.`:''}`:'This look has no grain or clarity, so nothing is missing.')]))
 }
 $('#get').onclick=()=>sheet('get');$('#about').onclick=()=>sheet('about')
-$('#openb').onclick=()=>{const pic=(i,t)=>el('button',{onclick:async()=>{S.close();await FL.sample(i);size()}},el('img',{src:DATA.samples[i],alt:''}),el('span',{},t));fill(el('div',{className:'top'},el('div',{},el('h2',{},'Choose a photo'),p('JPEG, HEIC or RAW. Your photo stays on this device.')),close()),el('button',{className:'b f go',onclick:()=>$('#file').click()},'Open your photo'),h('Or try a sample'),el('div',{className:'pics'},pic(0,'Desert'),pic(1,'Yellow houses'),pic(2,'Osaka alley, night')),el('p',{className:'note'},'All three are public domain (CC0). Desert and Yellow houses are from ',link('raw.pixls.us','https://raw.pixls.us'),', where the photographers are not named. Osaka alley is by lumoplank, from ',link('Wikimedia Commons','https://commons.wikimedia.org/wiki/File:Osaka_Neon_-_OsakaNeon6671.jpg'),'.'))}
+$('#openb').onclick=()=>{const pic=(i,t)=>el('button',{onclick:()=>{S.close();opening('Opening the photo…',()=>FL.sample(i),()=>'That photo didn’t load. Check your connection and try again.')}},el('img',{src:DATA.thumbs[i],alt:''}),el('span',{},t));fill(el('div',{className:'top'},el('div',{},el('h2',{},'Choose a photo'),p('JPEG, HEIC or RAW. Your photo stays on this device.')),close()),el('button',{className:'b f go',onclick:()=>$('#file').click()},'Open your photo'),h('Or try a sample'),el('div',{className:'pics'},pic(0,'Desert'),pic(1,'Yellow houses'),pic(2,'Osaka alley, night')),el('p',{className:'note'},'All three are public domain (CC0). Desert and Yellow houses are from ',link('raw.pixls.us','https://raw.pixls.us'),', where the photographers are not named. Osaka alley is by lumoplank, from ',link('Wikimedia Commons','https://commons.wikimedia.org/wiki/File:Osaka_Neon_-_OsakaNeon6671.jpg'),'.'))}
 $('#file').onchange=e=>{const f=e.target.files[0];e.target.value='';S.close();if(f)load(f)};FL.drop(load)
-async function load(f){if(RAW.test(f.name))FL.say('Opening the RAW photo…',6e4);await FL.tryOpen(f,()=>{size();if(FL.photo.raw?.small)FL.say('RAW opened at half size, to fit this device’s memory');else FL.say('',0)})}
+const roll=el('div',{id:'roll',role:'status'});roll.innerHTML='<svg viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="42" fill="#c9c9cf"/><circle cx="48" cy="48" r="28" fill="#f7bd28"/><circle cx="48" cy="48" r="14" fill="#e2402b"/><circle class="go" cx="48" cy="48" r="35" pathLength="100"/></svg><span></span>'
+// The roll fills while a photo opens. A RAW reports its steps, and between steps the ring keeps moving slowly
+let busy=Promise.resolve(),jobs=0
+function opening(text,work,failed){
+  const me=++jobs,ring=roll.querySelector('.go'),step=v=>{if(me===jobs)ring.style.strokeDashoffset=100-v*100}
+  roll.lastChild.textContent=text;ring.style.transition='none';step(0);w.append(roll);w.classList.add('opening');ring.getBoundingClientRect();ring.style.transition='';step(.12)
+  return busy=(async()=>{let ok=false;try{ok=await work(step);if(ok&&me===jobs){reveal();if(FL.photo.raw?.small)FL.say('RAW opened at half size, to fit this device’s memory')}}catch(e){console.warn(e);if(me===jobs)FL.say(failed(),7000)}if(me===jobs){w.classList.remove('opening');roll.remove()}})()
+}
+const reveal=()=>{ready=true;size();const b=$('#blur');if(b&&w.classList.contains('wait')){w.classList.remove('wait');b.addEventListener('transitionend',()=>b.remove());setTimeout(()=>b.remove(),600)}}
+function load(f){return opening(RAW.test(f.name)?'Opening your RAW photo…':'Opening your photo…',step=>FL.open(f,v=>step(v+.2)),()=>FL.cantOpen(f))}
 $('#save').onclick=async()=>{
-  const l=cur,info=el('p',{},'Preparing the full-size photo…'),out=el('div',{});fill(el('div',{className:'top'},el('div',{},el('h2',{},'Save photo'),info),close()),out)
+  const l=cur,info=el('p',{role:'status'},'Preparing the full-size photo…'),out=el('div',{},el('button',{className:'b f go',disabled:true},'Save to this device')),pic=el('canvas',{className:'dev'});fill(el('div',{className:'top'},el('div',{},el('h2',{},'Save photo'),info),close()),pic,out)
   try{
-    FL.full(l.id,await table(l.id));const o=opts(),[{blob,w,h:hh,reduced},meta]=await Promise.all([FL.finished(l.id,o),FL.photo.file?readInfo(FL.photo.file).catch(()=>null):null]);if(!info.isConnected)return
-    const raw=FL.photo.raw,name=FL.nameFor(l.id);let file
+    await busy;if(!ready)throw Error('No photo yet');const o=opts(),z=Math.min(150/FL.photo.w,130/FL.photo.h),small=()=>FL.paint(pic,l.id,{...o,grain:'off'});pic.width=FL.photo.w*z*D;pic.height=FL.photo.h*z*D;pic.style.width=FL.photo.w*z+'px';small();FL.full(l.id,await table(l.id));small();draw();pic.classList.add('on')
+    await new Promise(r=>setTimeout(r,60))   // the picture starts to develop before the heavy work
+    const [{blob,w,h:hh,reduced},meta]=await Promise.all([FL.finished(l.id,o),FL.photo.file?readInfo(FL.photo.file).catch(()=>null):null]);if(!info.isConnected)return
+    pic.classList.add('done');out.replaceChildren();const raw=FL.photo.raw,name=FL.nameFor(l.id);let file
     info.textContent=`${w} x ${hh} pixels, ${(blob.size/1e6).toFixed(1)} MB. ${reduced?'Smaller than the original, because this device can’t handle the full size.':raw?.small?'Half the RAW’s width and height, to fit this device’s memory.':raw?'Full resolution.':'Same pixel size as the original.'}`
     const get=el('button',{className:'b f go'},'Save to this device'),sw=el('input',{type:'checkbox',checked:store('simroll-location')!==false}),pack=()=>{file=withInfo(blob,meta&&writeInfo(meta,{width:w,height:hh,location:!sw.checked}),name);get.textContent='Save to this device'};pack();sw.onchange=()=>{store('simroll-location',sw.checked);pack()}
     get.onclick=()=>{const a=el('a',{href:URL.createObjectURL(file),download:file.name});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2e4);get.textContent='Saved ✓'}
     out.append(el('p',{className:'note'},'File name: '+name),...(meta?.gps?[el('label',{className:'sw'},'Remove location',sw)]:[]),get);if(navigator.canShare?.({files:[file]}))out.append(el('button',{className:'b go',onclick:()=>navigator.share({files:[file]}).catch(e=>{if(e.name!=='AbortError')FL.say('Sharing didn’t work. Save the photo instead.')})},'Send to another app'))
     out.append(el('p',{className:'note'},(raw?'Your RAW is converted to a JPEG, which has less room for editing later. Keep the RAW, it is not changed.':'This is a new, high-quality JPEG. Your original is not changed.')+(meta?` The date and camera are kept${meta.gps?'':', and there is no location in this photo'}.`:'')))
-  }catch(e){console.error(e);info.textContent='That didn’t work. Try a smaller photo.'}
+  }catch(e){console.error(e);out.replaceChildren();pic.remove();info.textContent=ready?'That didn’t work. Try a smaller photo.':'There is no photo to save yet. Open one first.'}
 }
 const PAGES=['about','accuracy','credits'],info=v=>{fill(...infoPage(v,{el,link,h,p,close,looks,go:info}));S.classList.add('wide');history.replaceState(null,'','#'+v)};$('#info-b').onclick=()=>info('about');S.addEventListener('close',()=>{if(PAGES.includes(location.hash.slice(1)))history.replaceState(null,'',location.pathname+location.search)});const route=()=>{const v=location.hash.slice(1);if(PAGES.includes(v))return info(v);const l=v&&looks.find(x=>x.id===v);if(l){S.close();show(l.film?0:1);choose(l,true);history.replaceState(null,'',location.pathname+location.search)}};addEventListener('hashchange',route)
 w.addEventListener('pointerdown',()=>w.classList.add('drag'));for(const e of['pointerup','pointercancel','lostpointercapture'])w.addEventListener(e,()=>w.classList.remove('drag'))
 fullScreen({look:()=>cur,opts,step,done:size})
-addEventListener('resize',size);show(0);choose(cur,true);size();new ResizeObserver(size).observe($('#stage'));document.body.classList.add('on');for(const r of(store('simroll-recipes')||[]).reverse())await build(r).catch(e=>console.warn('Saved recipe skipped',e))
-counts();if(kind===1)tray(chip);route();window.ready=1
+// The app is ready to use before its first photo is: a blurred copy holds the place, at the same size
+FL.photo.w=+$('#blur').getAttribute('width');FL.photo.h=+$('#blur').getAttribute('height');addEventListener('resize',size);show(0);choose(cur,true);size();new ResizeObserver(size).observe($('#stage'));document.body.classList.add('on');route()
+busy=(async()=>{const l=cur;try{const[ok]=await Promise.all([FL.sample(0),FL.has(l.id)?0:table(l.id).then(t=>FL.full(l.id,t)).catch(()=>0)]);if(ok)reveal()}catch(e){console.warn(e);FL.say('The sample photo didn’t load. You can still open your own.',7000)}})();await busy
+if(!window.LUTS)document.body.append(el('script',{src:'previews.js',onload:()=>{edited();draw()}}))
+for(const r of(store('simroll-recipes')||[]).reverse())await build(r).catch(e=>console.warn('Saved recipe skipped',e))
+counts();if(kind===1)tray(chip);if(/^#mine/.test(location.hash))route();window.ready=1

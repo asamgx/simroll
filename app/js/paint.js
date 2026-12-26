@@ -22,11 +22,12 @@ window.FL = (() => {
   const U = n => gl.getUniformLocation(P, n), u = Object.fromEntries(['crop', 'img', 'near', 'far', 'noise', 'A', 'B', 'k', 'split', 'clar', 'gr', 'px', 'cl'].map(n => [n, U(n)])); gl.uniform1i(u.img, 0); gl.uniform1i(u.near, 1); gl.uniform1i(u.A, 2); gl.uniform1i(u.B, 3); gl.uniform1i(u.far, 4); gl.uniform1i(u.noise, 5); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1)
   const par = (T, m = gl.LINEAR) => { for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(T, k, gl.CLAMP_TO_EDGE); gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, m); gl.texParameteri(T, gl.TEXTURE_MAG_FILTER, gl.LINEAR) }
   const tabs = new Map(), id = Uint8Array.from({ length: 17 ** 3 * 3 }, (_, i) => { const p = i / 3 | 0; return [p % 17, (p / 17 | 0) % 17, p / 289 | 0][i % 3] * 255 / 16 })
-  const table = k => { if (!tabs.has(k)) { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_3D, t); gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGB8, 17, 17, 17, 0, gl.RGB, gl.UNSIGNED_BYTE, k ? Uint8Array.from(atob(by[k].lut), c => c.charCodeAt(0)) : id); par(gl.TEXTURE_3D); tabs.set(k, t) } return tabs.get(k) }
+  const lut = k => by[k]?.lut || window.LUTS?.[k], has = k => !k || sharp.has(k) || !!lut(k)
+  const table = k => { if (!tabs.has(k)) { const a = k ? Uint8Array.from(atob(lut(k)), c => c.charCodeAt(0)) : id, n = Math.round(Math.cbrt(a.length / 3)), t = gl.createTexture(); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_3D, t); gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGB8, n, n, n, 0, gl.RGB, gl.UNSIGNED_BYTE, a); par(gl.TEXTURE_3D); tabs.set(k, t) } return tabs.get(k) }
   // The small tables are for instant previews. `full` swaps in the real filter, with its own steps and 16-bit values
   const sharp = new Set(), full = (k, { n, t }) => { if (sharp.has(k)) return; const x = gl.createTexture(); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_3D, x); gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGB16F, n, n, n, 0, gl.RGB, gl.FLOAT, t); par(gl.TEXTURE_3D); if (tabs.has(k)) gl.deleteTexture(tabs.get(k)); tabs.set(k, x); sharp.add(k) }
   const add = l => { looks.unshift(by[l.id] = l) }, remove = l => { looks.splice(looks.indexOf(l), 1); delete by[l.id]; gl.deleteTexture(tabs.get(l.id)); tabs.delete(l.id); sharp.delete(l.id) }
-  const photo = { w: 1, h: 1, name: 'photo', file: null, bitmap: null }; let T = [], small, near = false
+  const photo = { w: 1, h: 1, name: 'photo', file: null, bitmap: null }; let T = [], small, near = false, turn = 0, shown = null
   function use(src, w, h, max = 2400) {
     const s = Math.min(1, max / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.round(w * s); c.height = Math.round(h * s); c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); if (max === 2400) { small = c; near = false }
     T.forEach(t => gl.deleteTexture(t)); T = [c].map((x, i) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, x); if (!i) gl.generateMipmap(gl.TEXTURE_2D); par(gl.TEXTURE_2D, i ? gl.LINEAR : gl.LINEAR_MIPMAP_LINEAR); return t }); photo.w = c.width; photo.h = c.height; photo.portrait = c.height > c.width
@@ -59,19 +60,23 @@ window.FL = (() => {
     for (let y = 0; y < N; y++) for (let k = -r; k <= r; k++) { const q = (y + k & N - 1) * N, m = K[k + r]; for (let x = 0; x < N; x++) o[y * N + x] += m * b[q + x] }
     let v = 0; for (const x of o) v += x * x; v = Math.sqrt(v / o.length); for (let i = 0; i < o.length; i++) o[i] /= v; gl.deleteTexture(speck[1]); speck = [sigma, data(5, gl.R32F, N, N, gl.RED, gl.FLOAT, o, gl.NEAREST)]
   }
-  const sample = i => new Promise((ok, no) => { const m = new Image; m.onload = () => { use(m, m.naturalWidth, m.naturalHeight); set(DATA.names[i], null, m, m.naturalWidth, m.naturalHeight); ok() }; m.onerror = no; m.src = DATA.samples[i] })
+  // `turn` counts the photos asked for: one that arrives after a newer request is dropped
+  const sample = i => new Promise((ok, no) => { const m = new Image, me = ++turn; m.onload = () => { if (me !== turn) return ok(false); use(m, m.naturalWidth, m.naturalHeight); set(DATA.names[i], null, m, m.naturalWidth, m.naturalHeight); ok(true) }; m.onerror = () => me === turn ? no(Error('Photo did not load')) : ok(false); m.src = DATA.samples[i] })
   const set = (name, file, bitmap, w, h, raw = null) => { if (photo.bitmap?.close) photo.bitmap.close(); Object.assign(photo, { name, file, bitmap, fullW: w, fullH: h, raw }) }, base = f => f.name.replace(/\.[^.]+$/, '') || 'photo'
   const decode = async f => {   // Safari may open a HEIC as an image but not as a bitmap, so try both
     try { return await createImageBitmap(f, { imageOrientation: 'from-image' }) } catch { const u = URL.createObjectURL(f), m = new Image; try { m.src = u; await m.decode(); const c = document.createElement('canvas'); c.width = m.naturalWidth; c.height = m.naturalHeight; c.getContext('2d').drawImage(m, 0, 0); return c } finally { URL.revokeObjectURL(u) } }
   }
   const cantOpen = f => !/\.(heic|heif|hif)$/i.test(f.name) ? 'This browser can’t open that file. Try a JPEG, or a DNG for RAW.' : /Mac|iPhone|iPad/.test(navigator.userAgent) ? 'This browser can’t open HEIC photos. Open this page in Safari, or use a JPEG.' : 'This browser can’t open HEIC photos. Save it as a JPEG first, then try again.'
-  const open = async f => {
-    if (window.openRaw && window.isRaw(f.name)) { const r = await window.openRaw(f); use(r.bitmap, r.w, r.h); return set(base(f), f, r.bitmap, r.w, r.h, r) }
-    const b = await decode(f); use(b, b.width, b.height); set(base(f), f, null, b.width, b.height); b.close?.()
+  const open = async (f, step) => {
+    const me = ++turn; try {
+    if (window.openRaw && window.isRaw(f.name)) { const r = await window.openRaw(f, null, step); if (me !== turn) return r.bitmap.close(), false; use(r.bitmap, r.w, r.h); set(base(f), f, r.bitmap, r.w, r.h, r); return true }
+    const b = await decode(f); if (me !== turn) return b.close?.(), false; use(b, b.width, b.height); set(base(f), f, null, b.width, b.height); b.close?.(); return true
+    } catch (e) { if (me !== turn) return false; throw e }
   }
   /* opts: strength 0..1, grain 'weak-small'.., clarity -5..5, split 0..1 with from = look on the left (null is the original), crop [x,y,w,h] in 0..1, moving: keep the
      grain size of the last picture, because making a new one is too slow while zooming */
   function paint(c, look, { strength = 1, grain = 'off', clarity = 0, split = 0, from = null, crop = [0, 0, 1, 1], moving = false } = {}) {
+    if (has(look)) shown = look; else look = shown   // until its filter arrives, keep the last look
     const w = c.width, h = c.height; if (cv.width < w || cv.height < h) { cv.width = Math.max(cv.width, w); cv.height = Math.max(cv.height, h) }
     const a = table(look), b = table(from); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_3D, a); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_3D, b)
     const z = Math.min(1, Math.max(photo.fullW, photo.fullH) / Math.max(w / crop[2], h / crop[3])), W = z * w / crop[2], H = z * h / crop[3], long = Math.max(W, H), g = SIZE[(grain || '').split('-')[1]], amount = by[look]?.bw && /^weak/.test(grain) ? .63 : AMOUNT[grain] || 0, cl = by[look]?.cl
@@ -107,7 +112,6 @@ window.FL = (() => {
   const mix = l => ({ grain: l?.grain || 'off', clarity: l?.clarity || 0 })
   let live; const say = (t, ms = 2600) => { live ||= document.body.appendChild(Object.assign(document.createElement('div'), { className: 'toast', role: 'status' })); live.textContent = t; live.classList.add('on'); clearTimeout(say.t); say.t = setTimeout(() => live.classList.remove('on'), ms) }
   const drop = (fn) => { addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', async e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) fn(f) }) }
-  const tryOpen = async (f, done) => { try { await open(f); done() } catch (e) { console.warn(e); say(cantOpen(f), 7000) } }
   const favs = new Set(JSON.parse((() => { try { return localStorage.simroll || '[]' } catch { return '[]' } })())), fav = k => { favs.has(k) ? favs.delete(k) : favs.add(k); try { localStorage.simroll = JSON.stringify([...favs]) } catch {} return favs.has(k) }
-  return { SIM, looks, by, photo, sample, open, tryOpen, paint, detail, full, add, remove, finished, nameFor, facts, GROUPS, mix, say, drop, favs, fav }
+  return { SIM, looks, by, photo, sample, open, cantOpen, has, paint, detail, full, add, remove, finished, nameFor, facts, GROUPS, mix, say, drop, favs, fav }
 })()

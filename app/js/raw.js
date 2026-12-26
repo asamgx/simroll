@@ -70,13 +70,13 @@ function develop() {   // runs as its own worker, so it can't use anything from 
 }
 
 let provia
-export async function openRaw(file, ev = null) {   // -> { bitmap, w, h, ev, small }
+export async function openRaw(file, ev = null, step = () => {}) {   // -> { bitmap, w, h, ev, small }. step(how far, 0..1) is called along the way
   provia ??= (async () => { const r = window.BINS ? new Response(new Blob([Uint8Array.from(atob(BINS['raw-provia']), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('deflate'))) : await fetch('filters/raw-provia.bin'); return new Uint16Array(await r.arrayBuffer()) })().catch(e => { provia = null; throw e })
   const w = libraw(), dead = new Promise((_, no) => { w.onerror = () => no(Error('RAW reader stopped')) }); dead.catch(() => {}); let id = 0; const call = (fn, ...args) => Promise.race([dead, new Promise((ok, no) => { const i = id++, h = e => { if (e.data.id !== i) return; w.removeEventListener('message', h); e.data.error ? no(Error(e.data.error)) : ok(e.data.out) }; w.addEventListener('message', h); w.postMessage({ id: i, fn, args }) })])
   try {
-    const buf = await file.arrayBuffer(), set = { outputBps: 16, noAutoBright: true, useCameraWb: true, outputColor: 0, userFlip: 0 }, start = more => call('open', new Uint8Array(buf.slice(0)), { ...set, ...more })
-    const fuji = /\.raf$/i.test(file.name) ? { userQual: 2 } : {}; await start(fuji); const m = await call('metadata', true), small = m.raw_width * m.raw_height > 30e6 && matchMedia('(pointer:coarse)').matches; if (small) await start({ halfSize: true })   // phones run out of memory on very large RAWs
-    const thumb = await call('thumbnailData').then(t => t?.format === 'jpeg' ? t.data : null, () => null), i = await call('imageData'); if (i.colors !== 3 || i.bits !== 16) throw Error('Unsupported RAW')
+    const buf = await file.arrayBuffer(); step(.15); const set = { outputBps: 16, noAutoBright: true, useCameraWb: true, outputColor: 0, userFlip: 0 }, start = more => call('open', new Uint8Array(buf.slice(0)), { ...set, ...more })
+    const fuji = /\.raf$/i.test(file.name) ? { userQual: 2 } : {}; await start(fuji); step(.4); const m = await call('metadata', true), small = m.raw_width * m.raw_height > 30e6 && matchMedia('(pointer:coarse)').matches; if (small) await start({ halfSize: true })   // phones run out of memory on very large RAWs
+    const thumb = await call('thumbnailData').then(t => t?.format === 'jpeg' ? t.data : null, () => null), i = await call('imageData'); if (i.colors !== 3 || i.bits !== 16) throw Error('Unsupported RAW'); step(.65)
     const c = m.color_data, colour = { dng_color: c.dng_color, dng_levels: c.dng_levels, cam_xyz: c.cam_xyz }, q = m.raw_inset_crops?.[0], z = small ? 2 : 1, box = q && q.cwidth && q.cheight && q.cleft < 65000 ? [q.cleft, q.ctop, q.cwidth, q.cheight].map(v => v / z | 0) : null, crop = box && box[0] + box[2] <= i.width && box[1] + box[3] <= i.height ? box : null, d = new Worker(URL.createObjectURL(new Blob([`(${develop})()`], { type: 'text/javascript' })))
     const r = await new Promise(async (ok, no) => { d.onmessage = e => e.data.error ? no(Error(e.data.error)) : ok(e.data); d.onerror = e => no(Error(e.message)); d.postMessage({ img: i.data, W: i.width, H: i.height, crop, colour, flip: m.flip, buf, thumb, table: await provia, ev }, [i.data.buffer, buf]) }).finally(() => d.terminate())
     return { bitmap: await createImageBitmap(new ImageData(r.data, r.w, r.h)), w: r.w, h: r.h, ev: r.ev, small }
