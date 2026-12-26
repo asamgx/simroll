@@ -6,7 +6,7 @@ export function infoPage(view, { el, link, h, p, close, looks, go }) {
   const tabs = el('div', { className: 'seg' }, ...[['about', 'About'], ['accuracy', 'Accuracy'], ['credits', 'Credits']].map(([v, t]) => { const b = el('button', { onclick: () => go(v) }, t); b.setAttribute('aria-pressed', v === view); return b }))
   if (view === 'about') return [top, tabs,
     h('What it does'), p('Try Fujifilm film simulations and recipes on your own photos, save the result, or take the filter to Lightroom or Snapseed.'),
-    h('Your photos stay with you'), p('Everything runs in your browser. Photos are never uploaded, and recipes you paste are kept on this device only.'),
+    h('Your photos stay with you'), p('Everything runs in your browser. Photos are never uploaded, and recipes you paste are kept on this device only. We count visits with Cloudflare Web Analytics, without cookies. Your photos and recipes are never part of that.'),
     h('What you can do with it'), p('The filters are free for non-commercial use (CC BY-NC-SA 4.0), and the code is open source (MIT). The photos you edit are yours.'),
     h('Help make it better'), p('If you have a Fujifilm camera, sample photos help the most. The six estimated black and white looks need them first. ', link('How to make a set', 'https://github.com/asamgx/simroll/blob/main/CONTRIBUTING.md'), '.'),
     h('Not affiliated'), p('This project is not made or approved by Fujifilm, Adobe, Google or any film maker. Their names are used only to describe the looks.')]

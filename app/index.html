@@ -25,4 +25,8 @@
 <script src="data.js"></script>
 <script src="js/paint.js"></script>
 <script type="module" src="js/app.js"></script>
+<script>
+// Counts visits without cookies, on the live site only
+if (location.hostname === 'simroll.andrewsam.xyz') addEventListener('load', () => { const s = document.createElement('script'); s.src = 'https://static.cloudflareinsights.com/beacon.min.js'; s.defer = true; s.dataset.cfBeacon = '{"token":"1b421f6be63741398b07985e783be360","spa":false}'; document.body.append(s) })
+</script>
 </html>
