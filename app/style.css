@@ -48,3 +48,5 @@ h1 svg{height:.63em;vertical-align:-.02em;margin:0 .05em;fill:currentColor}
 .tag,#big,#full #fx{background:#ffffff8c}#big,#full #fx{border-color:transparent}#big:focus-visible,#full #fx:focus-visible{background:#fff}@media(hover:hover){#big:hover,#full #fx:hover{background:#fff}}#big:active,#full #fx:active{background:var(--ink)}
 #star{flex:none;width:44px;height:44px;margin:0 -6px 0 auto;display:grid;place-items:center;cursor:pointer}#star svg{width:28px;height:28px;fill:none;stroke:var(--ink);stroke-width:2.2;stroke-linejoin:round}#star[aria-pressed=true] svg{fill:#fbbc26}
 #tray .none{margin:0;height:117px;display:flex;align-items:center;font-weight:600;color:var(--soft);grid-column:1/-1}
+body:not(.on) :is(#wrap,#info,#pick){visibility:hidden}
+noscript{position:fixed;inset:80px 16px auto}

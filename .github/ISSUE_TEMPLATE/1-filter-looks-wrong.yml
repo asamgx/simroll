@@ -1,0 +1,21 @@
+name: A filter looks wrong
+description: The colours, grain or brightness are off
+title: "[Look] "
+labels: [bug]
+body:
+  - type: input
+    id: look
+    attributes: {label: "Which look?", placeholder: Classic Neg.}
+    validations: {required: true}
+  - type: dropdown
+    id: where
+    attributes: {label: "Where did you use it?", options: [In Simroll, Lightroom, Snapseed, Another app]}
+    validations: {required: true}
+  - type: dropdown
+    id: photo
+    attributes: {label: "What kind of photo?", options: [Fujifilm JPEG, Fujifilm RAW, Phone JPEG or HEIC, Phone RAW, Another camera]}
+    validations: {required: true}
+  - type: textarea
+    id: wrong
+    attributes: {label: "What looks wrong?", description: "A before and after picture helps most, or the same shot from your Fujifilm camera. Pictures you add here are public, so remove the location first."}
+    validations: {required: true}

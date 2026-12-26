@@ -1,0 +1,12 @@
+name: Something in the app does not work
+description: A button, file or page has a problem
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes: {label: "What happened?", description: "What did you do, and what did you expect?"}
+    validations: {required: true}
+  - type: input
+    id: device
+    attributes: {label: "Phone or computer, and browser", placeholder: "iPhone 15 Pro, Safari"}
+    validations: {required: true}

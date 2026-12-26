@@ -1,0 +1,26 @@
+name: Share sample photos
+description: Camera photos that make the filters better
+title: "[Photos] "
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes: {value: "Please read [how to make a set](https://github.com/asamgx/simroll/blob/main/CONTRIBUTING.md) first. Night scenes, Acros and Monochrome help most."}
+  - type: input
+    id: camera
+    attributes: {label: Camera, placeholder: X-T5}
+    validations: {required: true}
+  - type: input
+    id: link
+    attributes: {label: Link to the files}
+    validations: {required: true}
+  - type: dropdown
+    id: licence
+    attributes: {label: Licence, options: [CC0 (no credit needed), CC BY 4.0 (credit me), Use for testing only]}
+    validations: {required: true}
+  - type: checkboxes
+    id: ok
+    attributes:
+      label: Before you send
+      options:
+        - {label: I took these photos myself, required: true}
+        - {label: "Everyone in them agreed, and I removed the location", required: true}

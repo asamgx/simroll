@@ -1,0 +1,17 @@
+name: Suggest a recipe
+description: Ask for a recipe to be added
+title: "[Recipe] "
+labels: [enhancement]
+body:
+  - type: input
+    id: link
+    attributes: {label: Link to the creator's page, description: Every recipe is credited to the person who made it.}
+    validations: {required: true}
+  - type: textarea
+    id: settings
+    attributes: {label: Settings, description: Paste them as text}
+  - type: checkboxes
+    id: photos
+    attributes:
+      label: Photos
+      options: [{label: I have a Fujifilm camera and can make sample photos of it}]
