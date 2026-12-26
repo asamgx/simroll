@@ -1,0 +1,22 @@
+{
+ "provia": "The standard film simulation: natural colour for almost anything. Every other filter here starts from it, so on a JPEG it changes nothing.",
+ "velvia": "Strong, saturated colour, made for landscapes.",
+ "astia": "Soft contrast with gentle skin tones and lively skies.",
+ "classic-chrome": "Muted colour and firm shadows, like an old magazine.",
+ "reala-ace": "True-to-life colour with a little more contrast.",
+ "pro-neg-hi": "Portrait colour with some extra contrast.",
+ "pro-neg-std": "Soft, even portrait colour.",
+ "classic-neg": "Strong contrast and shifted colours, like prints from a consumer film.",
+ "nostalgic-neg": "Amber highlights and rich shadows.",
+ "eterna": "Soft and low in contrast, like cinema film.",
+ "eterna-bleach": "Low colour and high contrast.",
+ "sepia": "Brown toned, like an old print.",
+ "acros": "Fine black and white with deep detail.",
+ "acros-ye": "Fine black and white with deep detail, seen through a yellow filter, which darkens skies a little.",
+ "acros-r": "Fine black and white with deep detail, seen through a red filter, which darkens skies strongly.",
+ "acros-g": "Fine black and white with deep detail, seen through a green filter, which is kind to skin.",
+ "monochrome": "Plain black and white.",
+ "monochrome-ye": "Plain black and white, seen through a yellow filter, which darkens skies a little.",
+ "monochrome-r": "Plain black and white, seen through a red filter, which darkens skies strongly.",
+ "monochrome-g": "Plain black and white, seen through a green filter, which is kind to skin."
+}

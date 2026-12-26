@@ -57,3 +57,5 @@ noscript{position:fixed;inset:80px 16px auto}
 .dev{display:block;margin-top:14px;background:#dcdce0;min-width:86px;min-height:86px;filter:grayscale(1) opacity(.25)}.dev.on{filter:grayscale(.6) opacity(.6);transition:filter 4s ease-out}.dev.done{filter:none;transition:filter .5s}
 .b:disabled{background:#dcdce0;border-color:#dcdce0;color:var(--soft);cursor:default}
 @media(prefers-reduced-motion:reduce){#blur,.dev,.dev.on,.dev.done{transition:none}}
+/* The same facts as in About, for tools that read the page without running it */
+#text{display:none}

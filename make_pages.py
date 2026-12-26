@@ -1,10 +1,17 @@
-"""Writes the pages search engines and AI tools read, from app/data.js: python make_pages.py"""
+"""Builds the website in a folder: the app, a page for every look, and the files search engines and AI tools read.
+
+python make_pages.py [folder]"""
 import json
+import re
+import shutil
+import sys
 from html import escape
 from pathlib import Path
 
 APP = Path(__file__).parent / 'app'
 SITE = 'https://simroll.andrewsam.xyz/'
+OUT = Path(sys.argv[1] if len(sys.argv) > 1 else 'site')
+shutil.copytree(APP, OUT, dirs_exist_ok=True)  # follows the links to filters and samples
 REPO = 'https://github.com/asamgx/simroll'
 looks = json.loads((APP / 'data.js').read_text()[len('window.DATA='):].rstrip(';\n'))['looks']
 films, recipes = [l for l in looks if l.get('film')], [l for l in looks if not l.get('film')]
@@ -28,7 +35,7 @@ FAQ = [
     ('Is Simroll made by Fujifilm?', 'No. Simroll is not made or approved by Fujifilm, Adobe, Google or any film maker. Their names are used only to describe the looks.'),
 ]
 
-link = lambda l: f'<a href="./#{l["id"]}">{escape(l["name"])}</a>'
+link = lambda l: f'<a href="./{l["id"]}">{escape(l["name"])}</a>'
 by = lambda l: f'<a href="{escape(l["url"])}">{escape(l["by"])}</a>' if l.get('url') else escape(l['by'])
 row = lambda *cells: '<tr>' + ''.join(f'<td>{c}</td>' for c in cells) + '</tr>'
 head = lambda *cells: '<thead><tr>' + ''.join(f'<th scope="col">{c}</th>' for c in cells) + '</tr></thead>'
@@ -36,7 +43,7 @@ title = f'{len(films)} Fujifilm film simulations and {len(recipes)} recipes for 
 about = f'Every film simulation and recipe in Simroll, with its creator and how closely it matches a real Fujifilm camera. Free for Lightroom and Snapseed.'
 structured = json.dumps({'@context': 'https://schema.org', '@type': 'FAQPage', 'mainEntity': [{'@type': 'Question', 'name': q, 'acceptedAnswer': {'@type': 'Answer', 'text': a}} for q, a in FAQ]}, ensure_ascii=False).replace('</', '<\\/')
 
-(APP / 'looks.html').write_text(f'''<!doctype html>
+(OUT / 'looks.html').write_text(f'''<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -77,7 +84,7 @@ table{{width:100%;border-collapse:collapse;font-size:15px}}th,td{{text-align:lef
 </html>
 ''')
 
-(APP / 'llms.txt').write_text(f'''# Simroll
+(OUT / 'llms.txt').write_text(f'''# Simroll
 
 > {FAQ[0][1]}
 
@@ -88,7 +95,77 @@ table{{width:100%;border-collapse:collapse;font-size:15px}}th,td{{text-align:lef
 
 ## Questions
 
-''' + '\n\n'.join(f'### {q}\n\n{a}' for q, a in FAQ[1:]) + '\n\n## Film simulations\n\n' + '\n'.join(f"- [{l['name']}]({SITE}#{l['id']}): {score(l)}" for l in films)
-    + '\n\n## Recipes\n\n' + '\n'.join(f"- [{l['name']}]({SITE}#{l['id']}): by {l['by']}, built on {names[l['sim']]}, {score(l)} match" for l in recipes) + '\n')
-(APP / 'robots.txt').write_text(f'User-agent: *\nAllow: /\n\nSitemap: {SITE}sitemap.xml\n')
-(APP / 'sitemap.xml').write_text(f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n<url><loc>{SITE}</loc></url>\n<url><loc>{SITE}looks.html</loc></url>\n</urlset>\n')
+''' + '\n\n'.join(f'### {q}\n\n{a}' for q, a in FAQ[1:]) + '\n\n## Film simulations\n\n' + '\n'.join(f"- [{l['name']}]({SITE}{l['id']}): {score(l)}" for l in films)
+    + '\n\n## Recipes\n\n' + '\n'.join(f"- [{l['name']}]({SITE}{l['id']}): by {l['by']}, built on {names[l['sim']]}, {score(l)} match" for l in recipes) + '\n')
+(OUT / 'robots.txt').write_text(f'User-agent: *\nAllow: /\n\nSitemap: {SITE}sitemap.xml\n')
+urls = ''.join(f'<url><loc>{SITE}{v}</loc></url>\n' for v in ['', 'looks.html'] + [l['id'] for l in looks])
+(OUT / 'sitemap.xml').write_text(f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}</urlset>\n')
+(OUT / '404.html').write_text(f'''<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Page not found | Simroll</title>
+<style>body{{margin:0 auto;padding:60px 20px;max-width:520px;background:#e9e9e9;color:#15142e;font:500 17px/1.5 system-ui,sans-serif}}a{{color:inherit}}</style>
+<h1>There is no look at this address</h1><p><a href="{SITE}">Open the app</a> or <a href="{SITE}looks.html">see every look</a>.</p></html>
+''')
+
+# One page for each look. It is the app itself, opened on that look, with its own title, description, preview picture and facts
+word = lambda v: (v[0].upper() + v[1:]).replace('-', ' ')
+sign = lambda v: f'+{float(v):g}' if float(v) > 0 else f'−{-float(v):g}' if float(v) < 0 else '0'
+
+
+def settings(l):
+    s, (amount, *size) = l['s'], l['s']['grain'].split('-')
+    rows = [('Film simulation', names[s['sim']]), ('Grain', word(amount) + (f', {size[0]}' if size else '')), ('Color Chrome Effect', word(s['cce'])), ('Color Chrome FX Blue', word(s['fxb'])),
+            ('White balance', f"{s['kelvin']:g} K" if s['wb'] == 'kelvin' else word(s['wb'])), ('White balance shift', f"{sign(s['r'])} red, {sign(s['b'])} blue"),
+            s.get('dr') and ('Dynamic range', 'Auto' if s['dr'] == 'auto' else f"DR{s['dr']}"), ('Highlight', sign(s['hl'])), ('Shadow', sign(s['sh'])), not l['bw'] and ('Color', sign(s['col'])),
+            ('Sharpness', sign(s['sharp'])), s.get('nr') is not None and ('Noise reduction', sign(s['nr'])), ('Clarity', sign(s['clarity']))]
+    return [r for r in rows if r]
+
+
+home = (OUT / 'index.html').read_text()
+data = json.loads((APP / 'data.js').read_text()[len('window.DATA='):])
+
+
+def swap(text, pattern, new):
+    text, n = re.subn(pattern, lambda _: new, text, count=1, flags=re.S)
+    assert n == 1, 'index.html changed: ' + pattern
+    return text
+
+
+for l in looks:
+    film, name, i = l.get('film'), l['name'], l['id']
+    kind = 'film simulation' if film else 'recipe'
+    full = name if name.endswith('recipe') else f'{name} {kind}'
+    head_title = f"{name.removesuffix(' recipe')} Fujifilm {kind} | Simroll"
+    if film:
+        lead = f"{name} is a Fujifilm film simulation. {l['about']}"
+    else:
+        lead = f"{name} is a Fujifilm {kind} by {l['by']}, built on {names[l['sim']]}."
+        if l['tags']:
+            lead += f" It suits {' and '.join({'daylight': 'daylight', 'portrait': 'portraits', 'night': 'night', 'indoor': 'indoor light'}[t] for t in l['tags'])}."
+    summary = f'{lead} Try it on your own photo, or get it as a filter for Lightroom and Snapseed.'
+    closeness = '' if i == 'provia' else '<p>This one is an estimate. There are no camera photos to check it against yet.</p>' if l.get('estimated') else f"<p>It matches a real Fujifilm camera JPEG by {l['match']}%. That is the share of the test photo where the colour difference is hard to see.</p>"
+    others = [o for o in looks if o is not l and (o.get('film') if film else o.get('by') == l['by'] or o['sim'] == l['sim'] and not o.get('film'))][:8]
+    credit = '' if film else f'<p>{escape(l["by"])} created this recipe. <a href="{escape(l["url"])}">See the original</a>.</p><h2>Settings for a Fujifilm camera</h2><dl>' + ''.join(f'<dt>{a}</dt><dd>{b}</dd>' for a, b in settings(l)) + '</dl>'
+    text = f'''<main id="text"><h1>{escape(full)}</h1><p>{escape(lead)}</p><img src="share/{i}.jpg" width="1200" height="630" loading="lazy" alt="A photo before and after {escape(name)}">{credit}{closeness}
+<h2>Use it in Lightroom or Snapseed</h2><p>Tap Get filter. Lightroom gets an .xmp colour profile{', plus a preset for grain and clarity' if not film and (l['grain'] != 'off' or l['clarity']) else ''}. Snapseed gets a .cube look, which holds colour only.</p>
+<h2>More looks</h2><ul>{''.join(f'<li>{link(o)}</li>' for o in others)}<li><a href="./looks.html">Every look</a></li></ul></main>'''
+    picture = 2 if 'night' in l.get('tags', []) else 0
+    size = {0: (1800, 1198), 2: (1350, 1800)}[picture]
+    page = swap(home, '<html lang="en">', f'<html lang="en" data-look="{i}" data-photo="{picture}">')
+    page = swap(page, '<title>.*?</title>', f'<title>{escape(head_title)}</title>')
+    for key in ('name="description"', 'property="og:description"'):
+        page = swap(page, f'<meta {key} content=".*?">', f'<meta {key} content="{escape(summary)}">')
+    page = swap(page, '<meta property="og:title" content=".*?">', f'<meta property="og:title" content="{escape(full)}">')
+    page = swap(page, '<link rel="canonical" href=".*?">', f'<link rel="canonical" href="{SITE}{i}">')
+    page = swap(page, '<meta property="og:url" content=".*?">', f'<meta property="og:url" content="{SITE}{i}">')
+    page = swap(page, '<meta property="og:image" content=".*?">', f'<meta property="og:image" content="{SITE}share/{i}.jpg">')
+    page = swap(page, '<meta property="og:image:width" content=".*?">', '<meta property="og:image:width" content="1200">')
+    page = swap(page, '<meta property="og:image:height" content=".*?">', '<meta property="og:image:height" content="630">')
+    page = swap(page, '<meta property="og:image:alt" content=".*?">', f'<meta property="og:image:alt" content="A photo before and after {escape(name)}">')
+    page = swap(page, '<script type="application/ld\\+json">.*?</script>', '<script type="application/ld+json">' + json.dumps({'@context': 'https://schema.org', '@type': 'WebPage', 'name': full, 'description': summary, 'url': SITE + i, 'primaryImageOfPage': f'{SITE}share/{i}.jpg', 'isPartOf': {'@type': 'WebSite', 'name': 'Simroll', 'url': SITE}}, ensure_ascii=False).replace('</', '<\\/') + '</script>')
+    page = swap(page, '<link rel="preload" href="samples/desert.jpg" as="image">', f'<link rel="preload" href="{data["samples"][picture]}" as="image">\n<link rel="preload" href="filters/{i}.bin" as="fetch" crossorigin>' if i != 'provia' else f'<link rel="preload" href="{data["samples"][picture]}" as="image">')
+    if picture:
+        page = swap(page, r'<img id="blur".*?>', f'<img id="blur" width="{size[0]}" height="{size[1]}" alt="" src="{data["blurs"][picture]}">')
+    page = swap(page, '<noscript>.*?</noscript>', '<noscript><style>body{display:block!important;overflow:auto!important;height:auto!important}body>:not(#text,noscript){display:none!important}#text{display:block!important;max-width:680px;margin:auto;padding:20px}#text img{width:100%;height:auto}</style></noscript>\n' + text)
+    (OUT / f'{i}.html').write_text(page)
+(OUT / 'index.html').write_text(swap(home, '<html lang="en">', '<html lang="en" data-look="">'))
+print(len(looks), 'pages in', OUT)

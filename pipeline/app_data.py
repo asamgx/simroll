@@ -44,7 +44,10 @@ if __name__ == '__main__':
     # For pasted recipes: the average clarity weights for one step of the camera's setting
     c, w = (np.array([v(r) for r in index['recipes']]) for v in (lambda r: r['settings']['clarity'], lambda r: np.ravel(r['clarity'])))
     boxes = json.loads((LAB / 'pipeline/boxes.json').read_text())  # colours of each film box, kept the same when a filter changes
+    about = json.loads((LAB / 'pipeline/about.json').read_text())
     for v in looks:
+        if v['id'] in about and v.get('film'):
+            v['about'] = about[v['id']]
         v['box'] = boxes[v['id']]
         grey = small(v['id'], 3)[1, 1, 1].astype(int)
         v['warm'] = int(grey[0] - grey[2])

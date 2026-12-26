@@ -74,7 +74,7 @@ If you have a Fujifilm camera, sample photos help the most: Acros and Monochrome
 cd app && python3 -m http.server
 ```
 
-Then open `http://localhost:8000`. There is no build step. `python3 make_standalone.py` packs everything into one HTML file.
+Then open `http://localhost:8000`. The app needs no build step. `python3 make_pages.py site` builds the full website, with a page for every look, and `python3 make_standalone.py` packs everything into one HTML file.
 
 | Folder | |
 |---|---|

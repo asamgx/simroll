@@ -2,7 +2,4 @@ __pycache__/
 .DS_Store
 /prototypes/
 /simroll.html
-app/looks.html
-app/llms.txt
-app/robots.txt
-app/sitemap.xml
+/site/
