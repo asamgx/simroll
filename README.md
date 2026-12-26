@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://simroll.andrewsam.xyz"><img src="docs/banner.png" alt="Simroll: film simulations and recipes for your photos"></a>
+  <a href="https://simroll.andrewsam.xyz"><img src="docs/banner.png" alt="Simroll: the Fuji look, free on your phone"></a>
 </p>
 
 <p align="center">
