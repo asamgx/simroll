@@ -40,7 +40,7 @@ if __name__ == '__main__':
         s = r['settings']
         looks.append(dict(id=r['id'], name=NAMES.get(r['id'], r['name']), by=r['by'], url=r['url'], sim=s['sim'], grain=s['grain'],
                           clarity=s['clarity'], s=s, bw=s['sim'].startswith(GREY), match=(r['score'] or {}).get('match'), colour=(r['colourOnly'] or {}).get('match'),
-                          converter=(r['converter'] or {}).get('match'), tags=tags.get(r['id'], []), cl=np.round(r['clarity'], 4).ravel().tolist() if r['clarity'] else None, untested=not r['score']))
+                          converter=(r['converter'] or {}).get('match'), converterColour=(r['converterColour'] or {}).get('match'), tags=tags.get(r['id'], []), cl=np.round(r['clarity'], 4).ravel().tolist() if r['clarity'] else None, untested=not r['score'], **({'aka': r['aka']} if r.get('aka') else {})))
     # For pasted recipes: the average clarity weights for one step of the camera's setting
     c, w = (np.array([v(r) for r in index['recipes'] if r['clarity']]) for v in (lambda r: r['settings']['clarity'], lambda r: np.ravel(r['clarity'])))
     boxes = json.loads((LAB / 'pipeline/boxes.json').read_text())  # colours of each film box, kept the same when a filter changes

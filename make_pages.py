@@ -31,7 +31,7 @@ FAQ = [
     ('How do I use a Fujifilm recipe in Lightroom?', 'Open the look in Simroll, tap Get filter and choose Lightroom. You get an .xmp colour profile, plus a preset for grain and clarity when the look has them. Import both in Lightroom on your phone or computer.'),
     ('How do I use a film simulation in Snapseed?', 'Open the look, tap Get filter and choose Snapseed. You get a .cube file that you import under Manage Looks in Snapseed 4.2 or later. It holds colour only, without grain or clarity.'),
     ('How close are the filters to a real camera?', f'Compared with real Fujifilm camera JPEGs, the film simulations match {FILM} of the picture and the recipes {RECIPE} on average. Match is the share of the picture where the colour difference is hard to see (CIEDE2000 below 2). These scores start from a Fujifilm photo in Provia. Phone photos start from different colours, so they differ more.'),
-    ('Can I use a recipe that is not in the list?', f'Yes. Paste its settings as text and Simroll makes a filter from them. This is less exact, with an average match of {PASTED}.'),
+    ('Can I use a recipe that is not in the list?', f'Yes. Paste its settings as text and Simroll makes a filter from them. This is less exact, with an average match of {PASTED}, and about 3 points less on new photos. If the settings match a recipe in the list, you get that recipe’s own, more exact filter.'),
     ('Can I make my own Fujifilm recipe?', f'Yes. The playground at {SITE}playground has the same settings as the camera, from film simulation and white balance shift to highlight, shadow, Color Chrome and grain, and shows the result on your photo as you change them. You can start from zero or from any recipe, copy the settings to your camera, share a link, or get the filter for Lightroom and Snapseed.'),
     ('Does it work with RAW and HEIC photos?', 'Yes. It opens JPEG and most RAW files, including DNG and RAF. HEIC works in Safari. Photos are saved as full-size JPEGs.'),
     ('Is Simroll made by Fujifilm?', 'No. Simroll is not made or approved by Fujifilm, Adobe, Google or any film maker. Their names are used only to describe the looks.'),
@@ -169,7 +169,7 @@ for l in looks:
     summary = f'{lead} Try it on your own photo, or get it as a filter for Lightroom and Snapseed.'
     closeness = '' if i == 'provia' else '<p>This one is an estimate. There are no camera photos to check it against yet.</p>' if l.get('estimated') else '<p>This one is made from the recipe’s settings alone. There are no camera photos to check it against yet.</p>' if l.get('untested') else f"<p>It matches a real Fujifilm camera JPEG by {l['match']}%. That is the share of the test photo where the colour difference is hard to see.{unscored(l)}</p>"
     others = [o for o in looks if o is not l and (o.get('film') if film else l['by'] and o.get('by') == l['by'] or o['sim'] == l['sim'] and not o.get('film'))][:8]
-    credit = '' if film else (f'<p>{escape(l["by"])} created this recipe. <a href="{escape(l["url"])}">See the original</a>.</p>' if l['by'] else '<p>We don’t know who created this recipe.</p>') + '<h2>Settings for a Fujifilm camera</h2><dl>' + ''.join(f'<dt>{a}</dt><dd>{b}</dd>' for a, b in settings(l)) + '</dl>'
+    credit = '' if film else (f'<p>{escape(l["by"])} created this recipe. <a href="{escape(l["url"])}">See the original</a>.</p>' if l['by'] else '<p>' + (f'We found this recipe under the name “{escape(l["aka"])}”. ' if l.get('aka') else '') + 'We don’t know who created it.</p>') + '<h2>Settings for a Fujifilm camera</h2><dl>' + ''.join(f'<dt>{a}</dt><dd>{b}</dd>' for a, b in settings(l)) + '</dl>'
     text = f'''<main id="text"><h1>{escape(full)}</h1><p>{escape(lead)}</p><img src="share/{i}.jpg" width="1200" height="630" loading="lazy" alt="A photo before and after {escape(name)}">{credit}{closeness}
 <h2>Use it in Lightroom or Snapseed</h2><p>Tap Get filter. Lightroom gets an .xmp colour profile{', plus a preset for grain and clarity' if not film and (l['grain'] != 'off' or l['clarity']) else ''}. Snapseed gets a .cube look, which holds colour only.</p>
 <h2>More looks</h2><ul>{''.join(f'<li>{link(o)}</li>' for o in others)}<li><a href="./looks.html">Every look</a></li></ul></main>'''
@@ -181,6 +181,9 @@ for l in looks:
         page = swap(page, r'<img id="blur".*?>', f'<img id="blur" width="{size[0]}" height="{size[1]}" alt="" src="{data["blurs"][picture]}">')
     page = swap(page, '<noscript>.*?</noscript>', PLAIN + text)
     (OUT / f'{i}.html').write_text(page)
+# Looks that were published under another name
+for old, new in {'film-35': 'brick-dust'}.items():
+    (OUT / f'{old}.html').write_text(f'<!doctype html><meta charset="utf-8"><title>Moved</title><link rel="canonical" href="{SITE}{new}"><meta http-equiv="refresh" content="0;url={new}"><a href="{new}">This look has moved</a>\n')
 make = 'Create or tweak a Fujifilm recipe and watch your own photo change. Same settings as the camera. Free, in your browser, with filters for Lightroom and Snapseed.'
 page = describe(swap(home, '<html lang="en">', '<html lang="en" data-look="" data-play="">'), 'playground', 'Fujifilm recipe playground | Simroll', 'Fujifilm recipe playground', make, 'A desert photo with the settings of a Fujifilm recipe next to it')
 page = swap(page, '<noscript>.*?</noscript>', PLAIN + f'''<main id="text"><h1>Fujifilm recipe playground</h1><p>{make}</p><img src="share/playground.jpg" width="1200" height="630" loading="lazy" alt="">

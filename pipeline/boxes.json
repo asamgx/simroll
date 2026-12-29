@@ -72,6 +72,7 @@
   "kodak-tri-x-400": [0, 0],
   "kodak-plus-x-125": [1, 0],
   "classic-bw": [2, 0],
-  "film-35": [10, 2],
-  "leica-x": [9, 2]
+  "brick-dust": [10, 2],
+  "leica-x": [9, 2],
+  "cinestill-800t-chrome": [5, 1]
 }

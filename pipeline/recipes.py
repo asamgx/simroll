@@ -102,14 +102,30 @@ def recipe_filter(args):
 
 
 def hidden_recipe(args):
-    """Engine score for a recipe that took no part in the learning."""
-    r, learned = args
+    """Engine scores for a recipe that took no part in the learning, with clarity as the app adds it and for colour only.
+
+    clarity: weights for one step of the camera's setting, averaged over recipes that were not hidden either."""
+    r, learned, clarity = args
     before, after = photos(r)
-    s, scores = {**SETTINGS[r], 'warm': 0, 'green': 0}, []
+    s, full, colour_only = {**SETTINGS[r], 'warm': 0, 'green': 0}, [], []
     for scene in SCENES:
         picture = decode(render(encode(before[scene].reshape(-1, 3)), s, learned, light=False))
-        scores.append(compare(lab(picture).reshape(before[scene].shape), lab(after[scene])))
-    return r, average(scores)
+        picture, goal = lab(picture).reshape(before[scene].shape), lab(after[scene])
+        colour_only.append(compare(picture, goal))
+        full.append(compare(picture + clarity_features(lab(before[scene])[..., 0]) @ clarity * s['clarity'], goal))
+    return r, average(full), average(colour_only)
+
+
+def clarity_step(weights, names):
+    """Clarity weights for one step of the camera's setting, averaged over some recipes."""
+    c, w = np.array([SETTINGS[r]['clarity'] for r in names]), np.array([weights[r] for r in names])
+    return np.tensordot(c, w, 1) / (c @ c)
+
+
+def score_engine(pool, folds, hidden, weights):
+    jobs = [(r, l, clarity_step(weights, [q for q in ALL if q not in f])) for f, l in zip(folds, hidden) for r in f]
+    results = list(pool.map(hidden_recipe, jobs))
+    return {r: v for r, v, _ in results}, {r: v for r, _, v in results}
 
 
 if __name__ == '__main__':
@@ -119,9 +135,8 @@ if __name__ == '__main__':
     *hidden, learned = learn([*folds, []], points, SETTINGS)
     print('learning and engine differ by at most', round(float(check(learned, points, SETTINGS)), 2), 'of 255')
     with ProcessPoolExecutor(WORKERS) as pool:
-        converter = dict(pool.map(hidden_recipe, [(r, l) for f, l in zip(folds, hidden) for r in f]))
-        print('engine', {k: [round(float(np.mean([v[k][q] for v in converter.values()])), 2) for q in ('mean', 'match')] for k in ('fair', 'strict')}, flush=True)
         results = list(pool.map(recipe_filter, [(r, learned) for r in ALL]))
+        converter, converter_colour = score_engine(pool, folds, hidden, {r: v for r, *_, v in results})
     credits = read_credits()
     for r, _, _, table, _ in results:
         write_cube(FILTERS / f'recipes/{r}.cube', lookup(table, lattice(33)), credits[r]['name'])
@@ -131,8 +146,8 @@ if __name__ == '__main__':
     np.savez(WORK / 'recipe-tables.npz', **{r: t for r, _, _, t, _ in results})
     np.savez(WORK / 'engine.npz', **{k: v for k, v in learned.items() if k != 'p'})
     (WORK / 'recipes.json').write_text(json.dumps(dict(
-        params=learned['p'], converter=converter,
+        params=learned['p'], converter=converter, converter_colour=converter_colour,
         recipe={r: v for r, v, *_ in results}, colour_only={r: v for r, _, v, *_ in results},
         clarity={r: v.tolist() for r, *_, v in results})))
-    for name, d in (('recipe filter', {r: v for r, v, *_ in results}), ('colour only', {r: v for r, _, v, *_ in results})):
+    for name, d in (('engine', converter), ('engine, colour only', converter_colour), ('recipe filter', {r: v for r, v, *_ in results}), ('colour only', {r: v for r, _, v, *_ in results})):
         print(name, {k: [round(float(np.mean([v[k][q] for v in d.values()])), 2) for q in ('mean', 'match')] for k in ('fair', 'strict')})

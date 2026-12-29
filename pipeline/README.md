@@ -27,3 +27,5 @@ python app_data.py        # list of looks and small previews for the web app
 python check_app.py       # what the engine answers for 71 sets of settings
 node check_app.mjs        # checks that the app's own copy of the engine gives the same
 ```
+
+Recipes without camera photos are in `more_recipes.json`. `export.py` makes their filters from the settings alone, and they get no score.

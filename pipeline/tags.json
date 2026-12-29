@@ -144,10 +144,13 @@
  "rooftop-garden": [
   "daylight"
  ],
- "film-35": [
+ "brick-dust": [
   "daylight"
  ],
  "leica-x": [
   "daylight"
+ ],
+ "cinestill-800t-chrome": [
+  "night"
  ]
 }

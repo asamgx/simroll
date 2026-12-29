@@ -19,6 +19,8 @@ Most are published on [Fuji X Weekly](https://fujixweekly.com). Each name opens 
 - **Reggie Ballesteros**: [Reggie's Portra](https://fujixweekly.com/2022/06/11/fujifilm-x-trans-iv-film-simulation-recipe-reggies-portra/)
 - **Anders Lindborg & John Sevigny**: [Kodak T-Max P3200](https://fujixweekly.com/2023/05/18/kodak-t-max-p3200-a-fujifilm-film-simulation-recipe-for-x-trans-iv-v/)
 - **Dylan Van Matre**: [Kodak Plus-X 125](https://fujixweekly.com/2025/09/21/kodak-plus-x-125-fujifilm-x-trans-iv-x-trans-v-film-simulation-recipe/)
+- **carlcruzsnaps**: [Leica X](https://carlcruzsnaps.com/leica-x.html)
+- **Creator unknown**: Brick Dust (found under the name “Film 35”) and CineStill 800T Chrome (found under the name “CineStill 800T”). If you know who made them, please [open an issue](https://github.com/asamgx/simroll/issues).
 
 ## Sample photos
 

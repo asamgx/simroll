@@ -1,5 +1,6 @@
 """Step 7. Gather everything the web app needs into filters/app, and write the scores as a readable page."""
 import json
+import re
 import zlib
 
 import numpy as np
@@ -64,7 +65,7 @@ if __name__ == '__main__':
     for r, s in SETTINGS.items():
         save_table(r, tuned[r])
         recipes.append(dict(id=r, **credits[r], settings=s, evidence='camera-tested', score=brief(fitted['recipe'][r]),
-                            colourOnly=brief(fitted['colour_only'][r]), converter=brief(fitted['converter'][r]), clarity=fitted['clarity'][r],
+                            colourOnly=brief(fitted['colour_only'][r]), converter=brief(fitted['converter'][r]), converterColour=brief(fitted['converter_colour'][r]), clarity=fitted['clarity'][r],
                             grey=is_grey(s)))
     # Recipes without camera photos: made from their settings alone, like one you paste in. They have no score
     learned = dict(p=fitted['params'], **np.load(WORK / 'engine.npz'))
@@ -73,7 +74,7 @@ if __name__ == '__main__':
         table = engine.render(lattice(25).reshape(-1, 3), s, learned).reshape(25, 25, 25, 3)
         save_table(r, table)
         write_cube(FILTERS / f'recipes/{r}.cube', engine.render(lattice(33).reshape(-1, 3), s, learned).reshape(33, 33, 33, 3), v['name'])
-        recipes.append(dict(id=r, name=v['name'], by=v['by'], url=v['url'], settings=s, evidence='settings', score=None, colourOnly=None, converter=None, clarity=None, grey=is_grey(s)))
+        recipes.append(dict(id=r, name=v['name'], by=v['by'], url=v['url'], settings=s, evidence='settings', score=None, colourOnly=None, converter=None, converterColour=None, clarity=None, aka=v.get('aka'), grey=is_grey(s)))
     recipes.sort(key=order)
     (APP / 'index.json').write_text(json.dumps(dict(looks=looks, recipes=recipes)))
     # The recipe engine: tables first (packed, 16 bits, blue changing fastest), then its numbers
@@ -107,14 +108,15 @@ if __name__ == '__main__':
              'Acros, Monochrome and their Ye and R versions are estimated from X-T4 example photos and have no score of their own.', '',
              '## Recipes', '',
              'Five scenes from a real camera. *Filter* is scored on a scene left out of its fit. *Converter* uses the settings alone and is',
-             'scored on recipes left out of its learning, which is what to expect for a recipe you paste in.', '',
+             'scored on recipes left out of its learning, which is what to expect for a recipe you paste in. On photos it has not learned from',
+             'either, expect about 3 points less. *Colour only* leaves out clarity, as in Snapseed.', '',
              'The camera photos were made without the Kelvin or preset white balance of a recipe, and without its black and white tint. So the',
              'scores leave those out. The filters add them, from measurements on an X-T4.', '',
-             table_row('Recipe', 'Filter', 'Filter, colour only', 'Converter'), table_row(*['---'] * 4)]
+             table_row('Recipe', 'Filter', 'Filter, colour only', 'Converter', 'Converter, colour only'), table_row(*['---'] * 5)]
     tested = [r for r in recipes if r['score']]
     for r in tested:
-        page.append(table_row(r['name'], f"{r['score']['match']}%", f"{r['colourOnly']['match']}%", f"{r['converter']['match']}%"))
-    page.append(table_row('**Average**', *[f"**{mean(r[k]['match'] for r in tested)}%**" for k in ('score', 'colourOnly', 'converter')]))
-    page += ['', ' and '.join(r['name'] for r in recipes if not r['score']) + ' are made from their settings alone. There are no camera photos to score them with yet.']
+        page.append(table_row(r['name'], f"{r['score']['match']}%", f"{r['colourOnly']['match']}%", f"{r['converter']['match']}%", f"{r['converterColour']['match']}%"))
+    page.append(table_row('**Average**', *[f"**{mean(r[k]['match'] for r in tested)}%**" for k in ('score', 'colourOnly', 'converter', 'converterColour')]))
+    page += ['', re.sub(', (?=[^,]*$)', ' and ', ', '.join(r['name'] for r in recipes if not r['score'])) + ' are made from their settings alone. There are no camera photos to score them with yet.']
     (FILTERS / 'SCORES.md').write_text('\n'.join(page) + '\n')
     print(page[-3])

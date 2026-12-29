@@ -110,7 +110,10 @@ export function tidy(s) {
 // The filter for a set of settings. from: a camera-tested recipe they started as. What the camera photos taught us about that one is kept for
 // small changes and fades out between 3 and 5 changed settings, where tests show the settings alone do better. A different film starts fresh.
 const far = (a, b) => a.sim !== b.sim ? 9 : ['hl', 'sh', 'col', 'r', 'b', 'warm', 'green'].reduce((n, k) => n + Math.min(1, Math.abs(a[k] - b[k])), 0) + (a.cce !== b.cce) + (a.fxb !== b.fxb) + (a.wb !== b.wb || a.wb === 'kelvin' && a.kelvin !== b.kelvin), learnt = {}
+// The camera-tested recipe with these very settings, however they got here: pasted, typed in, shared or saved earlier
+export const known = settings => { const s = tidy(settings); return DATA.looks.find(l => l.match && !l.film && !far(s, tidy(l.s)) && s.clarity === tidy(l.s).clarity) }
 export async function recipe(settings, from = null, n = 33) {   // -> filter table, and cl: the weights for clarity
+  from = known(settings) || from
   const s = tidy(settings), T = await convert(s, n), plain = v => DATA.clarity.map(w => w * v), k = from ? 1 - smooth(3, 5, far(s, tidy(from.s))) : 0, cl = plain(s.clarity); if (!k) return { ...T, cl: s.clarity ? cl : null }
   const own = plain(from.clarity || 0), add = await (learnt[from.id + n] ??= (async () => { const [A, B] = await Promise.all([convert(tidy(from.s), n), table(from.id)]), o = new Float32Array(A.t.length); let i = 0; for (let b = 0; b < n; b++) for (let g = 0; g < n; g++) for (let r = 0; r < n; r++, i += 3) tri(B, r / (n - 1), g / (n - 1), b / (n - 1)).forEach((v, c) => { o[i + c] = v - A.t[i + c] }); return o })().catch(e => { delete learnt[from.id + n]; throw e }))
   return { n, t: T.t.map((v, i) => clamp(v + k * add[i])), cl: from.cl || s.clarity ? cl.map((v, i) => v + k * ((from.cl?.[i] || 0) - own[i])) : null }
