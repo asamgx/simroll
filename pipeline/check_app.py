@@ -18,7 +18,7 @@ CASES = [dict(sim=s, **c) for s, c in [
     ('eterna-bleach', dict(wb='incandescent')), ('acros-g', dict(warm=18, green=-18)), ('monochrome-g', dict(warm=-5, green=5, r=4, hl=2)), ('acros-r', dict(sh=2, clarity=3))]]
 
 saved = np.load(WORK / 'engine.npz')
-learned = dict(p=json.loads((WORK / 'recipes.json').read_text())['params'], film=saved['film'], set=saved['set'])
+learned = dict(p=json.loads((WORK / 'recipes.json').read_text())['params'], **saved)
 points = np.random.default_rng(1).integers(0, 17, (24, 3))
 out = []
 for s in [R.SETTINGS[r] for r in R.ALL] + CASES:

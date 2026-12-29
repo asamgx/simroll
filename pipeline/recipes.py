@@ -129,7 +129,7 @@ if __name__ == '__main__':
         name = sim.capitalize().replace('-ye', ' + Ye').replace('-r', ' + R')
         write_cube(FILTERS / f'estimated/{sim}.cube', FILMS[sim], f'{name} (estimated)')
     np.savez(WORK / 'recipe-tables.npz', **{r: t for r, _, _, t, _ in results})
-    np.savez(WORK / 'engine.npz', film=learned['film'], set=learned['set'])
+    np.savez(WORK / 'engine.npz', **{k: v for k, v in learned.items() if k != 'p'})
     (WORK / 'recipes.json').write_text(json.dumps(dict(
         params=learned['p'], converter=converter,
         recipe={r: v for r, v, *_ in results}, colour_only={r: v for r, _, v, *_ in results},

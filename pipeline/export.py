@@ -74,7 +74,7 @@ if __name__ == '__main__':
     assert all(v.min() >= 0 and v.max() <= 1 for v in parts)
     (APP / 'engine.bin').write_bytes(zlib.compress(b''.join((v * 65535 + .5).astype('<u2').tobytes() for v in parts), 9))
     (APP / 'engine.json').write_text(json.dumps(dict(
-        params=fitted['params'], films=engine.SIMS, sizes=[engine.SCENE.shape[0], engine.PROVIA.shape[0], learned['film'].shape[1]], reach=engine.REACH,
+        params=fitted['params'], click=learned['click'].round(6).tolist(), react=learned['react'].round(5).tolist(), films=engine.SIMS, sizes=[engine.SCENE.shape[0], engine.PROVIA.shape[0], learned['film'].shape[1]], reach=engine.REACH,
         rgb2xyz=TO_XYZ['srgb'].tolist(), xyz2rgb=np.linalg.inv(TO_XYZ['srgb']).tolist(), white=D65.tolist(),
         sensor=engine.SENSOR.tolist(), unsensor=np.linalg.inv(engine.SENSOR).tolist(),
         highlight=[v.tolist() for v in engine.HIGHLIGHT], shadow=[v.tolist() for v in engine.SHADOW],

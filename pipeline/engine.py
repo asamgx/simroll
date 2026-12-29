@@ -1,6 +1,7 @@
 """The recipe engine: camera settings in, colour filter for a Provia JPEG out.
 
 It follows the camera's own order: light (white balance, Color Chrome), highlight and shadow, film look, Color, clarity, tint.
+In black and white, highlight and shadow come after the film look.
 A few strengths and small smooth corrections are learned from camera photos in learn.py. app/js/convert.js runs the same maths.
 
 Highlight, shadow, Kelvin and tint come from Thomas Hammoudi's X-T4 measurements (CC BY-NC 4.0)."""
@@ -109,12 +110,15 @@ def light_gain(s):
     return gain - np.array(PRESETS['daylight'])
 
 
-def shift_gain(s, p):
-    """Sensor gains for the white balance shift. The first steps do little, the last ones a lot."""
-    def gain(name, v):
-        u = abs(v) / 9
-        return np.sign(v) * p[name + ('+' if v > 0 else '-')] * u * (p['curve'] + (1 - p['curve']) * u)
-    return np.array([gain('r', s['r']), 0., gain('b', s['b'])])
+def shift_gain(s, learned):
+    """Sensor gains for the white balance shift: a smooth curve, plus what was learned about every single click."""
+    p, react = learned['p'], learned['react'][SIMS.index(s['sim'])]
+
+    def gain(name, channel, k, v):
+        u, side = abs(v) / 9, name + ('+' if v > 0 else '-')
+        click = [np.interp(abs(v), range(10), [0, *c]) for c in learned['click'][k + (v < 0)].T]
+        return np.eye(3)[channel] * np.sign(v) * p[side] * u * (p['curve'] + (1 - p['curve']) * u) + click
+    return react[5] * gain('r', 0, 0, s['r']) + react[6] * gain('b', 2, 2, s['b'])
 
 
 def relight(x, gain, dim=None):
@@ -136,8 +140,8 @@ def chrome(s, p):
         hue = np.degrees(np.arctan2(b, a + 1e-4)) % 360
         pure = np.clip(1 - light.min(1) / np.maximum(light.max(1), 1e-6), 1e-3, 1)
         blue = ramp(195, 235, hue) * (1 - ramp(300, 330, hue))
-        return (LEVEL[s['cce']] * p['cce'] * pure ** p['cce_pow'] * (1 - blue) * (1 - ramp(55, 99, L))
-                + LEVEL[s['fxb']] * p['fxb'] * pure ** p['fxb_pow'] * blue)
+        return (s['cce'] * p['cce'] * pure ** p['cce_pow'] * (1 - blue) * (1 - ramp(55, 99, L))
+                + s['fxb'] * p['fxb'] * pure ** p['fxb_pow'] * blue)
     return None if is_grey(s) else dim
 
 
@@ -159,7 +163,7 @@ def finish(x, s, p):
     """Color, clarity's effect on tones, and Color Chrome's effect on how strong colours are."""
     L, a, b = lab(decode(x)).T
     if not is_grey(s):
-        c, h, on = np.sqrt(a * a + b * b + 1e-4), np.arctan2(b, a + 1e-4), LEVEL[s['cce']]
+        c, h, on = np.sqrt(a * a + b * b + 1e-4), np.arctan2(b, a + 1e-4), s['cce']
         k = ((1 + p['col'] * s['col'] + p['col2'] * s['col'] * abs(s['col'])) * (1 + p['cl_sat'] * s['clarity'])
              * (1 + on * (p['cce_sat'] + p['cce_sat_cos'] * np.cos(h) + p['cce_sat_sin'] * np.sin(h) + p['cce_sat_light'] * (L - 50) / 50) * ramp(3, 30, c)))
         a, b = a * k, b * k
@@ -184,16 +188,24 @@ def tint(x, s):
     return np.clip(from_lab(np.stack([L, a, b], 1)), 0, 1)
 
 
+def react(s, learned):
+    """The settings as this film takes them: each film reacts a little more or less to them."""
+    k = learned['react'][SIMS.index(s['sim'])]
+    return {**s, 'hl': s['hl'] * k[0], 'sh': s['sh'] * k[1], 'col': s['col'] * k[2], 'cce': LEVEL[s['cce']] * k[3], 'fxb': LEVEL[s['fxb']] * k[4]}
+
+
 def render(x, s, learned, light=True):
     """Encoded Provia colours -> the recipe. learned: from learn.py. light=False leaves out the Kelvin or preset white
     balance, because the camera photos the engine is tested on were made without it."""
-    p, grey = learned['p'], is_grey(s)
+    p, grey, i = learned['p'], is_grey(s), SIMS.index(s['sim'])
     even = lambda v: v.mean(1, keepdims=True) if grey else v
-    x = relight(x, shift_gain(s, p) + (light_gain(s) if light else 0), chrome(s, p))
-    x = tone(x, s, p)
-    x = np.clip(lookup(FILMS[s['sim']], x) + even(lookup(learned['film'][SIMS.index(s['sim'])], x)), 0, 1)
+    correction = np.tensordot(strengths(s), learned['set'][int(grey)], 1)
+    x = relight(x, shift_gain(s, learned) + (light_gain(s) if light else 0), chrome(react(s, learned), p))
+    s = react(s, learned)
+    film = lambda x: np.clip(lookup(FILMS[s['sim']], x) + even(lookup(learned['film'][i], x)), 0, 1)
+    x = tone(film(x), s, p) if grey else film(tone(x, s, p))
     x = finish(x, s, p)
-    x = np.clip(x + even(lookup(np.tensordot(strengths(s), learned['set'][int(grey)], 1), x)), 0, 1)
+    x = np.clip(x + even(lookup(correction, x)), 0, 1)
     return tint(x, s)
 
 

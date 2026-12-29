@@ -57,23 +57,28 @@ function lightGain(E, S) {
 // E: engine numbers, S: settings, base: film simulation table (null for Provia). Same steps as render() in pipeline/engine.py
 function makeRender(E, S, base) {
   const P = E.params, W = E.white, M = E.rgb2xyz, mono = /^(acros|mono)/.test(S.sim), [n1, n2, n3] = E.sizes, curve = (T, s) => T[1].map(r => interp(s, SET, r)), lum = l => (M[1][0] * l[0] + M[1][1] * l[1] + M[1][2] * l[2]) / W[1]
-  const shift = (k, v) => { const u = Math.abs(v) / 9; return Math.sign(v) * P[k + (v > 0 ? '+' : '-')] * u * (P.curve + (1 - P.curve) * u) }, lg = mono ? [0, 0, 0] : lightGain(E, S), gain = [lg[0] + shift('r', S.r), lg[1], lg[2] + shift('b', S.b)].map(Math.exp)
-  const G = [0, 1, 2].map(i => [0, 1, 2].map(j => E.unsensor[i].reduce((a, v, k) => a + v * gain[k] * E.sensor[k][j], 0))), tk = Math.max(1 + P.cl_tone * S.clarity, .1), H = curve(E.highlight, S.hl * tk), Z = curve(E.shadow, S.sh * tk)
+  // How this film reacts to the settings, and the light gains of the white balance: a smooth curve plus what every single click does
+  const R = E.react[E.films.indexOf(S.sim)], hl = S.hl * R[0], sh = S.sh * R[1], col = S.col * R[2], level = [LEVEL[S.cce], LEVEL[S.fxb]], cce = level[0] * R[3], fxb = level[1] * R[4], lg = mono ? [0, 0, 0] : lightGain(E, S)
+  const shift = (k, i, v) => { const u = Math.abs(v) / 9, c = E.click[i + (v < 0)], a = Math.min(8, u * 9 | 0), w = u * 9 - a; return [0, 1, 2].map(q => (q === i ? Math.sign(v) * P[k + (v > 0 ? '+' : '-')] * u * (P.curve + (1 - P.curve) * u) : 0) + (a ? c[a - 1][q] : 0) * (1 - w) + c[a][q] * w) }
+  const red = shift('r', 0, S.r), blue = shift('b', 2, S.b), gain = lg.map((v, c) => Math.exp(v + R[5] * red[c] + R[6] * blue[c]))
+  const G = [0, 1, 2].map(i => [0, 1, 2].map(j => E.unsensor[i].reduce((a, v, k) => a + v * gain[k] * E.sensor[k][j], 0))), tk = Math.max(1 + P.cl_tone * S.clarity, .1), H = curve(E.highlight, hl * tk), Z = curve(E.shadow, sh * tk)
   const fromL = L => { const f = (Math.max(0, Math.min(100, L)) + 16) / 116; return f > Q ? f ** 3 : 3 * Q * Q * (f - 4 / 29) }, toF = v => v > Q ** 3 ? Math.cbrt(v) : v / (3 * Q * Q) + 4 / 29, provia = l => pick(E.T, E.at[1], n2, ...l.map(v => enc(v) / E.reach), [0, 0, 0])
   const lab = l => { const [x, y, z] = mul(M, ...l).map((v, i) => toF(v / W[i])); return [116 * y - 16, 500 * (x - y), 200 * (y - z)] }, unlab = (L, a, b) => { const y = (L + 16) / 116; return mul(E.xyz2rgb, ...[y + a / 500, y, y - b / 200].map((v, i) => (v > Q ? v ** 3 : 3 * Q * Q * (v - 4 / 29)) * W[i])).map(v => enc(clamp(v))) }
-  const cce = LEVEL[S.cce], fxb = LEVEL[S.fxb], film = E.at[2] + E.films.indexOf(S.sim) * n3 ** 3 * 3, size = n3 ** 3 * 3, learned = new Float32Array(size), pair = (v, d) => [Math.max(v, 0) / d, Math.max(-v, 0) / d]
-  ;[...pair(S.hl, 2), ...pair(S.sh, 2), ...pair(S.col, 3), ...pair(S.clarity, 3), ...pair(S.r, 4), ...pair(S.b, 4), cce, fxb].forEach((v, k) => { if (v) for (let i = 0, a = E.at[3] + (14 * mono + k) * size; i < size; i++) learned[i] += v * E.T[a + i] })
+  const film = E.at[2] + E.films.indexOf(S.sim) * n3 ** 3 * 3, size = n3 ** 3 * 3, learned = new Float32Array(size), pair = (v, d) => [Math.max(v, 0) / d, Math.max(-v, 0) / d]
+  ;[...pair(S.hl, 2), ...pair(S.sh, 2), ...pair(S.col, 3), ...pair(S.clarity, 3), ...pair(S.r, 4), ...pair(S.b, 4), ...level].forEach((v, k) => { if (v) for (let i = 0, a = E.at[3] + (14 * mono + k) * size; i < size; i++) learned[i] += v * E.T[a + i] })
   const add = e => { const o = pick(learned, 0, n3, ...e, [0, 0, 0]); if (mono) o.fill((o[0] + o[1] + o[2]) / 3); return e.map((v, c) => clamp(v + o[c])) }
+  const tone = e => { const l = e.map(dec), L0 = 116 * toF(lum(l)) - 16; let L = L0 + interp(L0, E.highlight[0], H); L += interp(L, E.shadow[0], Z); const lift = fromL(L) / Math.max(fromL(L0), 1e-6); return l.map(v => enc(clamp(v * lift))) }
   return (x, light, still) => {   // Provia colour, its light, and that light through Provia
     const moved = mul(G, ...light).map(v => Math.max(v, 1e-7)), now = provia(moved); let e = x.map((v, c) => clamp(v + now[c] - still[c]))
     if (!mono && (cce || fxb)) {
       const [L, a, b] = lab(e.map(dec)), h = (Math.atan2(b, a + 1e-4) * 180 / Math.PI + 360) % 360, pure = Math.max(1e-3, Math.min(1, 1 - Math.min(...moved) / Math.max(...moved, 1e-6))), blue = smooth(195, 235, h) * (1 - smooth(300, 330, h))
       const k = Math.exp(-cce * P.cce * pure ** P.cce_pow * (1 - blue) * (1 - smooth(55, 99, L)) - fxb * P.fxb * pure ** P.fxb_pow * blue), dark = provia(moved.map(v => v * k)); e = e.map((v, c) => clamp(v + dark[c] - now[c]))
     }
-    const l = e.map(dec), L0 = 116 * toF(lum(l)) - 16; let L = L0 + interp(L0, E.highlight[0], H); L += interp(L, E.shadow[0], Z); const lift = fromL(L) / Math.max(fromL(L0), 1e-6); e = l.map(v => enc(clamp(v * lift)))
+    if (!mono) e = tone(e)
     { const o = pick(E.T, film, n3, ...e, [0, 0, 0]); if (mono) o.fill((o[0] + o[1] + o[2]) / 3); e = (base ? tri(base, ...e) : e).map((v, c) => clamp(v + o[c])) }
-    let a, b; [L, a, b] = lab(e.map(dec))
-    if (!mono) { const C = Math.sqrt(a * a + b * b + 1e-4), h = Math.atan2(b, a + 1e-4), k = (1 + P.col * S.col + P.col2 * S.col * Math.abs(S.col)) * (1 + P.cl_sat * S.clarity) * (1 + cce * (P.cce_sat + P.cce_sat_cos * Math.cos(h) + P.cce_sat_sin * Math.sin(h) + P.cce_sat_light * (L - 50) / 50) * smooth(3, 30, C)); a *= k; b *= k }
+    if (mono) e = tone(e)   // in black and white, highlight and shadow come after the film look
+    let [L, a, b] = lab(e.map(dec))
+    if (!mono) { const C = Math.sqrt(a * a + b * b + 1e-4), h = Math.atan2(b, a + 1e-4), k = (1 + P.col * col + P.col2 * col * Math.abs(col)) * (1 + P.cl_sat * S.clarity) * (1 + cce * (P.cce_sat + P.cce_sat_cos * Math.cos(h) + P.cce_sat_sin * Math.sin(h) + P.cce_sat_light * (L - 50) / 50) * smooth(3, 30, C)); a *= k; b *= k }
     L += S.clarity * (P.cl_hi * interp(L, [50, 75, 100], [0, 1, 0]) + P.cl_lo * interp(L, [0, 25, 50], [0, 1, 0]))
     e = add(unlab(L, a, b))
     if (mono && (S.warm || S.green)) { [L, a, b] = lab(e.map(dec)); const w = interp(L, ...E.tintShape), t = i => w * (E.tint.warm[i] * S.warm + E.tint.green[i] * S.green); e = unlab(L, a + t(0), b + t(1)) }
