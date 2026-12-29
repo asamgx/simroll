@@ -21,4 +21,6 @@ python recipes.py         # recipe filters, converter and their scores (several 
 python snapseed.py        # table for DNGs in Snapseed
 python export.py          # files for the web app, SCORES.md
 python app_data.py        # list of looks and small previews for the web app
+python check_app.py       # what the converter answers for 71 sets of settings
+node check_app.mjs        # checks that the app's own copy of the converter gives the same
 ```

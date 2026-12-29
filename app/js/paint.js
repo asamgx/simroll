@@ -26,6 +26,7 @@ window.FL = (() => {
   const table = k => { if (!tabs.has(k)) { const a = k ? Uint8Array.from(atob(lut(k)), c => c.charCodeAt(0)) : id, n = Math.round(Math.cbrt(a.length / 3)), t = gl.createTexture(); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_3D, t); gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGB8, n, n, n, 0, gl.RGB, gl.UNSIGNED_BYTE, a); par(gl.TEXTURE_3D); tabs.set(k, t) } return tabs.get(k) }
   // The small tables are for instant previews. `full` swaps in the real filter, with its own steps and 16-bit values
   const sharp = new Set(), full = (k, { n, t }) => { if (sharp.has(k)) return; const x = gl.createTexture(); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_3D, x); gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGB16F, n, n, n, 0, gl.RGB, gl.FLOAT, t); par(gl.TEXTURE_3D); if (tabs.has(k)) gl.deleteTexture(tabs.get(k)); tabs.set(k, x); sharp.add(k) }
+  const live1 = (l, T) => { by[l.id] = l; sharp.delete(l.id); full(l.id, T) }   // a look that keeps changing, and is not in the list
   const add = l => { looks.unshift(by[l.id] = l) }, remove = l => { looks.splice(looks.indexOf(l), 1); delete by[l.id]; gl.deleteTexture(tabs.get(l.id)); tabs.delete(l.id); sharp.delete(l.id) }
   const photo = { w: 1, h: 1, name: 'photo', file: null, bitmap: null }; let T = [], small, near = false, turn = 0, shown = null
   function use(src, w, h, max = 2400) {
@@ -113,5 +114,5 @@ window.FL = (() => {
   let live; const say = (t, ms = 2600) => { live ||= document.body.appendChild(Object.assign(document.createElement('div'), { className: 'toast', role: 'status' })); live.textContent = t; live.classList.add('on'); clearTimeout(say.t); say.t = setTimeout(() => live.classList.remove('on'), ms) }
   const drop = (fn) => { addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', async e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) fn(f) }) }
   const favs = new Set(JSON.parse((() => { try { return localStorage.simroll || '[]' } catch { return '[]' } })())), fav = k => { favs.has(k) ? favs.delete(k) : favs.add(k); try { localStorage.simroll = JSON.stringify([...favs]) } catch {} return favs.has(k) }
-  return { SIM, looks, by, photo, sample, open, cantOpen, has, paint, detail, full, add, remove, finished, nameFor, facts, GROUPS, mix, say, drop, favs, fav }
+  return { SIM, looks, by, photo, sample, open, cantOpen, has, paint, detail, full, live: live1, add, remove, finished, nameFor, facts, GROUPS, mix, say, drop, favs, fav }
 })()

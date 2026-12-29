@@ -31,6 +31,7 @@ FAQ = [
     ('How do I use a film simulation in Snapseed?', 'Open the look, tap Get filter and choose Snapseed. You get a .cube file that you import under Manage Looks in Snapseed 4.2 or later. It holds colour only, without grain or clarity.'),
     ('How close are the filters to a real camera?', f'Compared with real Fujifilm camera JPEGs, the film simulations match {FILM} of the picture and the recipes {RECIPE} on average. Match is the share of the picture where the colour difference is hard to see (CIEDE2000 below 2). These scores start from a Fujifilm photo in Provia. Phone photos start from different colours, so they differ more.'),
     ('Can I use a recipe that is not in the list?', f'Yes. Paste its settings as text and Simroll makes a filter from them. This is less exact, with an average match of {PASTED}.'),
+    ('Can I make my own Fujifilm recipe?', f'Yes. The playground at {SITE}playground has the same settings as the camera, from film simulation and white balance shift to highlight, shadow, Color Chrome and grain, and shows the result on your photo as you change them. You can start from zero or from any recipe, copy the settings to your camera, share a link, or get the filter for Lightroom and Snapseed.'),
     ('Does it work with RAW and HEIC photos?', 'Yes. It opens JPEG and most RAW files, including DNG and RAF. HEIC works in Safari. Photos are saved as full-size JPEGs.'),
     ('Is Simroll made by Fujifilm?', 'No. Simroll is not made or approved by Fujifilm, Adobe, Google or any film maker. Their names are used only to describe the looks.'),
 ]
@@ -70,7 +71,7 @@ table{{width:100%;border-collapse:collapse;font-size:15px}}th,td{{text-align:lef
 <main>
 <h1>{title}</h1>
 <p>Try any of these looks on your own photo in the browser, save the result, or download it as a filter for Lightroom or Snapseed. It is free, and your photos never leave your device.</p>
-<p><a class="go" href="./">Open the app</a></p>
+<p><a class="go" href="./">Open the app</a> <a class="go" href="./playground">Create a recipe</a></p>
 <img src="examples.jpg" width="1200" height="798" alt="One desert photo in six strips: original, Classic Chrome, Velvia, Classic Neg., Nostalgic Neg. and Acros + G">
 <h2>Film simulations</h2>
 <table>{head('Look', 'Match')}<tbody>{''.join(row(link(l), score(l)) for l in films)}</tbody></table>
@@ -90,6 +91,7 @@ table{{width:100%;border-collapse:collapse;font-size:15px}}th,td{{text-align:lef
 
 - App: {SITE}
 - All looks, creators and scores: {SITE}looks.html
+- Recipe playground: {SITE}playground
 - Source code and method: {REPO}
 - Licence: code MIT, filters CC BY-NC-SA 4.0 (non-commercial)
 
@@ -98,7 +100,7 @@ table{{width:100%;border-collapse:collapse;font-size:15px}}th,td{{text-align:lef
 ''' + '\n\n'.join(f'### {q}\n\n{a}' for q, a in FAQ[1:]) + '\n\n## Film simulations\n\n' + '\n'.join(f"- [{l['name']}]({SITE}{l['id']}): {score(l)}" for l in films)
     + '\n\n## Recipes\n\n' + '\n'.join(f"- [{l['name']}]({SITE}{l['id']}): by {l['by']}, built on {names[l['sim']]}, {score(l)} match" for l in recipes) + '\n')
 (OUT / 'robots.txt').write_text(f'User-agent: *\nAllow: /\n\nSitemap: {SITE}sitemap.xml\n')
-urls = ''.join(f'<url><loc>{SITE}{v}</loc></url>\n' for v in ['', 'looks.html'] + [l['id'] for l in looks])
+urls = ''.join(f'<url><loc>{SITE}{v}</loc></url>\n' for v in ['', 'looks.html', 'playground'] + [l['id'] for l in looks])
 (OUT / 'sitemap.xml').write_text(f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}</urlset>\n')
 (OUT / '404.html').write_text(f'''<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Page not found | Simroll</title>
@@ -130,6 +132,18 @@ def swap(text, pattern, new):
     return text
 
 
+def describe(page, i, title, name, summary, alt):
+    """Its own title, description, address and preview picture."""
+    page = swap(page, '<title>.*?</title>', f'<title>{escape(title)}</title>')
+    for key in ('name="description"', 'property="og:description"'):
+        page = swap(page, f'<meta {key} content=".*?">', f'<meta {key} content="{escape(summary)}">')
+    page = swap(page, '<link rel="canonical" href=".*?">', f'<link rel="canonical" href="{SITE}{i}">')
+    for key, value in (('title', escape(name)), ('url', SITE + i), ('image', f'{SITE}share/{i}.jpg'), ('image:width', 1200), ('image:height', 630), ('image:alt', escape(alt))):
+        page = swap(page, f'<meta property="og:{key}" content=".*?">', f'<meta property="og:{key}" content="{value}">')
+    return swap(page, '<script type="application/ld\\+json">.*?</script>', '<script type="application/ld+json">' + json.dumps({'@context': 'https://schema.org', '@type': 'WebPage', 'name': name, 'description': summary, 'url': SITE + i, 'primaryImageOfPage': f'{SITE}share/{i}.jpg', 'isPartOf': {'@type': 'WebSite', 'name': 'Simroll', 'url': SITE}}, ensure_ascii=False).replace('</', '<\\/') + '</script>')
+
+
+PLAIN = '<noscript><style>body{display:block!important;overflow:auto!important;height:auto!important}body>:not(#text,noscript){display:none!important}#text{display:block!important;max-width:680px;margin:auto;padding:20px}#text img{width:100%;height:auto}</style></noscript>\n'
 for l in looks:
     film, name, i = l.get('film'), l['name'], l['id']
     kind = 'film simulation' if film else 'recipe'
@@ -150,22 +164,18 @@ for l in looks:
 <h2>More looks</h2><ul>{''.join(f'<li>{link(o)}</li>' for o in others)}<li><a href="./looks.html">Every look</a></li></ul></main>'''
     picture = 2 if 'night' in l.get('tags', []) else 0
     size = {0: (1800, 1198), 2: (1350, 1800)}[picture]
-    page = swap(home, '<html lang="en">', f'<html lang="en" data-look="{i}" data-photo="{picture}">')
-    page = swap(page, '<title>.*?</title>', f'<title>{escape(head_title)}</title>')
-    for key in ('name="description"', 'property="og:description"'):
-        page = swap(page, f'<meta {key} content=".*?">', f'<meta {key} content="{escape(summary)}">')
-    page = swap(page, '<meta property="og:title" content=".*?">', f'<meta property="og:title" content="{escape(full)}">')
-    page = swap(page, '<link rel="canonical" href=".*?">', f'<link rel="canonical" href="{SITE}{i}">')
-    page = swap(page, '<meta property="og:url" content=".*?">', f'<meta property="og:url" content="{SITE}{i}">')
-    page = swap(page, '<meta property="og:image" content=".*?">', f'<meta property="og:image" content="{SITE}share/{i}.jpg">')
-    page = swap(page, '<meta property="og:image:width" content=".*?">', '<meta property="og:image:width" content="1200">')
-    page = swap(page, '<meta property="og:image:height" content=".*?">', '<meta property="og:image:height" content="630">')
-    page = swap(page, '<meta property="og:image:alt" content=".*?">', f'<meta property="og:image:alt" content="A photo before and after {escape(name)}">')
-    page = swap(page, '<script type="application/ld\\+json">.*?</script>', '<script type="application/ld+json">' + json.dumps({'@context': 'https://schema.org', '@type': 'WebPage', 'name': full, 'description': summary, 'url': SITE + i, 'primaryImageOfPage': f'{SITE}share/{i}.jpg', 'isPartOf': {'@type': 'WebSite', 'name': 'Simroll', 'url': SITE}}, ensure_ascii=False).replace('</', '<\\/') + '</script>')
+    page = describe(swap(home, '<html lang="en">', f'<html lang="en" data-look="{i}" data-photo="{picture}">'), i, head_title, full, summary, f'A photo before and after {name}')
     page = swap(page, '<link rel="preload" href="samples/desert.jpg" as="image">', f'<link rel="preload" href="{data["samples"][picture]}" as="image">\n<link rel="preload" href="filters/{i}.bin" as="fetch" crossorigin>' if i != 'provia' else f'<link rel="preload" href="{data["samples"][picture]}" as="image">')
     if picture:
         page = swap(page, r'<img id="blur".*?>', f'<img id="blur" width="{size[0]}" height="{size[1]}" alt="" src="{data["blurs"][picture]}">')
-    page = swap(page, '<noscript>.*?</noscript>', '<noscript><style>body{display:block!important;overflow:auto!important;height:auto!important}body>:not(#text,noscript){display:none!important}#text{display:block!important;max-width:680px;margin:auto;padding:20px}#text img{width:100%;height:auto}</style></noscript>\n' + text)
+    page = swap(page, '<noscript>.*?</noscript>', PLAIN + text)
     (OUT / f'{i}.html').write_text(page)
+make = 'Create or tweak a Fujifilm recipe and watch your own photo change. Same settings as the camera. Free, in your browser, with filters for Lightroom and Snapseed.'
+page = describe(swap(home, '<html lang="en">', '<html lang="en" data-look="" data-play="">'), 'playground', 'Fujifilm recipe playground | Simroll', 'Fujifilm recipe playground', make, 'A desert photo with the settings of a Fujifilm recipe next to it')
+page = swap(page, '<noscript>.*?</noscript>', PLAIN + f'''<main id="text"><h1>Fujifilm recipe playground</h1><p>{make}</p><img src="share/playground.jpg" width="1200" height="630" loading="lazy" alt="">
+<h2>Settings you can change</h2><p>Film simulation, grain, Color Chrome Effect, Color Chrome FX Blue, white balance, white balance shift, highlight, shadow, color, black and white toning, and clarity. Dynamic range, sharpness and noise reduction are kept with the recipe for your camera, but don’t change the photo here.</p>
+<h2>How close is it?</h2><p>A recipe made from settings alone matches a real Fujifilm camera by {PASTED} on average. A tweaked recipe starts from a filter that was tested against camera photos, so small changes stay closer.</p>
+<ul><li><a href="./looks.html">Every film simulation and recipe</a></li></ul></main>''')
+(OUT / 'playground.html').write_text(page)
 (OUT / 'index.html').write_text(swap(home, '<html lang="en">', '<html lang="en" data-look="">'))
-print(len(looks), 'pages in', OUT)
+print(len(looks) + 1, 'pages in', OUT)

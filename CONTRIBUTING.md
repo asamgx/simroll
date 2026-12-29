@@ -6,7 +6,8 @@ The filters are only as good as the camera photos behind them. If you have a Fuj
 
 1. **Acros and Monochrome**, plain and with the Ye and R filters. We have no camera photos of these, so they are estimates.
 2. **Another scene in all the film simulations.** The official looks come from one scene on one camera (X100VI).
-3. **Recipes**, shot on any scene with strong colours: skin, plants, sky, reds and blues.
+3. **One setting at a time**, for the recipe playground. Take one RAW and change a single setting, such as Color +4, Highlight -2, Color Chrome Strong or white balance shift R+5.
+4. **Recipes**, shot on any scene with strong colours: skin, plants, sky, reds and blues.
 
 ## How to make a set
 

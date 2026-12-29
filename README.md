@@ -20,11 +20,12 @@ the browser, save the result, or take a filter to Lightroom or Snapseed. It is f
 
 - **Try 20 film simulations and 53 recipes** with before/after, strength and grain
 - **Paste any other recipe** as text and get a filter for it
+- **Create or tweak a recipe** in the [playground](https://simroll.andrewsam.xyz/playground), with the same settings as the camera, and watch your photo change
 - **Open JPEG and RAW photos**, and HEIC in Safari, then save a full-size JPEG
 - **Get the filter** for Lightroom (`.xmp`) or Snapseed (`.cube`), with steps for each app
 - **Share a look** with its own link, such as [simroll.andrewsam.xyz/kodak-gold-200](https://simroll.andrewsam.xyz/kodak-gold-200), and star your favourites
 
-![Three phone screens: choosing a look, getting the filter for Lightroom, and pasting a recipe](docs/phone.png)
+![Three phone screens: choosing a look, getting the filter for Lightroom, and creating a recipe](docs/phone.png)
 
 ## Use the filters
 
@@ -43,8 +44,8 @@ is hard to see (CIEDE2000 below 2).
 | Film simulations | **98.6%** | 13 looks, one scene, one camera (X100VI) |
 | The same looks, separate handheld shots | **95.3%** | the same scene (86.4% before correcting a change of light) |
 | Recipes, with clarity | **95.9%** | 53 recipes, five scenes, one collection |
-| Recipes, colour only (Snapseed) | **94.0%** | the same photos |
-| Recipes pasted as text | **69.9%** | the same recipes, each left out of the tuning |
+| Recipes, colour only (Snapseed) | **94.1%** | the same photos |
+| Recipes you paste or create | **73.7%** | the same recipes, each left out of the tuning |
 
 These scores use photos, or parts of photos, that the filter had not seen. What they don't tell you:
 
@@ -61,7 +62,8 @@ Every score is in [filters/SCORES.md](filters/SCORES.md).
    from camera photos or estimated from recipes.
 2. **Recipes** are fitted to camera photos of the same five scenes before and after each recipe. Colour goes in a 3D table. Clarity and grain are
    measured separately, because a table can't hold them.
-3. **Pasted recipes** go through a converter tuned on those 53 recipes. It turns camera settings into a filter.
+3. **Pasted and created recipes** go through a converter tuned on those 53 recipes. It turns camera settings into a filter.
+   A tweaked recipe starts from its camera-tested filter, and moves over to the converter as you change more settings.
 4. **RAW photos** are developed to look like Provia first, so the same filters work on them.
 
 ## Help make it better

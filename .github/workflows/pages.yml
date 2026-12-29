@@ -18,6 +18,7 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
+      - run: node pipeline/check_app.mjs   # the app and the Python pipeline agree on every recipe
       - run: python3 make_pages.py site   # the app, a page for each look, and the search files
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
