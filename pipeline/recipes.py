@@ -70,7 +70,10 @@ def leftovers(recipes, points, params):
         A = np.concatenate([colour_terms(g) for g in guess])
         Y = np.concatenate([from_lab(points[s][1][r]) - g for s, g in zip(SCENES, guess)])
         w = 1 / (1 + np.abs(Y).max(1) / .04)[:, None]
-        rows.append(np.linalg.solve(A.T @ (A * w) + .3 * np.eye(15), A.T @ (Y * w)).ravel())
+        found = np.linalg.solve(A.T @ (A * w) + .03 * np.eye(15), A.T @ (Y * w))
+        if is_grey(SETTINGS[r]):
+            found[:] = found.mean(1, keepdims=True)  # a tint only ever comes from the toning setting
+        rows.append(found.ravel())
     return np.linalg.solve(similarity(recipes, recipes) + .35 * np.eye(len(recipes)), np.array(rows))
 
 

@@ -40,6 +40,8 @@ START = {
     **{f'{k}_{c}': 0. for k in ('r', 'r2', 'b', 'b2') for c in 'rgb'}, 'r_r': .03, 'b_b': .03,   # white balance shift
     'k_r': .35, 'k_b': -.55, 'k_g': 0.,                                                          # colour temperature
     'hl+': 1., 'hl-': 1., 'sh+': 1., 'sh-': 1., 'col': .05, 'cce_w': 1., 'cce_s': 1., 'fxb_w': 1., 'fxb_s': 1.,
+    # Color Chrome, highlight and shadow also change how strong colours are. Color Chrome does so by hue and lightness
+    'cce_sat': 0., 'cce_sat_cos': 0., 'cce_sat_sin': 0., 'cce_sat_light': 0., 'hl_sat+': 0., 'hl_sat-': 0., 'sh_sat+': 0., 'sh_sat-': 0.,
     'cl_hi': 0., 'cl_lo': 0., 'warm': 1.5, 'green': 1.4,
     **{f'wb_{w}': 1e4 / k for w, k in PRESETS.items()}, **{f'tint_{w}': 0. for w in PRESETS},
     **{f'T_{s}': 1e4 / 5500 for s in SCENES}, **{f't_{s}': 0. for s in SCENES},                  # light in each scene
@@ -53,6 +55,8 @@ def stiffness(name):
     """How strongly tuning is held to the starting value."""
     if name.startswith('mix_'):
         return 10.
+    if '_sat' in name:
+        return 12. if name.startswith('cce') else 33.
     if name.startswith(('hl', 'sh', 'cce', 'fxb')):
         return 3.
     return 2. if name.startswith(('wb_', 'T_', 'warm', 'green')) else 8.
@@ -106,18 +110,23 @@ def render(x, s, params, scene=None):
     L, a, b = lab(decode(simulate(s['sim'], np.clip(np.interp(encode(light), GRID, TONE), 0, 1), p))).T
     chroma, grey = np.hypot(a, b), is_grey(s)
     if not grey:
-        hue = np.degrees(np.arctan2(b, a)) % 360
+        angle, strength = np.arctan2(b, a), 1 + p['col'] * s['col']
+        hue = np.degrees(angle) % 360
         if s['cce'] != 'off':
             strong = s['cce'] == 'strong'
             by_light = np.interp(L, [7, 22, 37, 52, 65], [3.5, 4.7, 4.7, .3, 0] if strong else [1.3, .8, .8, 0, 0])
             by_hue = np.interp(hue, [0, 30, 60, 95, 140, 190, 230, 300, 340, 360], [1.1, .9, .8, 2., .9, .5, 0, .1, .6, 1.1])
             L = L - p['cce_s' if strong else 'cce_w'] * by_light * ramp(10, 40, chroma) * by_hue
+            by_hue = p['cce_sat'] + p['cce_sat_cos'] * np.cos(angle) + p['cce_sat_sin'] * np.sin(angle)
+            strength = strength * (1 + (1 if strong else .5) * (by_hue + p['cce_sat_light'] * (L - 50) / 50) * ramp(3, 30, chroma))
         if s['fxb'] != 'off':
             strong = s['fxb'] == 'strong'
             by_chroma = np.interp(chroma, [5, 17, 32, 50, 68], np.array([0, 2.7, 8.1, 19.8, 25.7]) * (1 if strong else .5))
             blue = ramp(215, 245, hue) * (1 - ramp(300, 325, hue))
             L = L - p['fxb_s' if strong else 'fxb_w'] * by_chroma * blue * ramp(0, 25, L)
-        a, b = a * (1 + p['col'] * s['col']), b * (1 + p['col'] * s['col'])
+        strength = strength * (1 + p['hl_sat+' if s['hl'] > 0 else 'hl_sat-'] * s['hl'] * L / 60
+                               + p['sh_sat+' if s['sh'] > 0 else 'sh_sat-'] * s['sh'] * (1 - L / 100) * 1.5)
+        a, b = a * strength, b * strength
     L = (L + p['hl+' if s['hl'] > 0 else 'hl-'] * tone_shift(HIGHLIGHT, L, s['hl'])
          + p['sh+' if s['sh'] > 0 else 'sh-'] * tone_shift(SHADOW, L, s['sh']))
     L = L + s['clarity'] * (p['cl_hi'] * np.interp(L, [50, 75, 100], [0, 1, 0]) + p['cl_lo'] * np.interp(L, [0, 25, 50], [0, 1, 0]))
