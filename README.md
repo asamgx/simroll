@@ -18,7 +18,7 @@ the browser, save the result, or take a filter to Lightroom or Snapseed. It is f
 
 ## What you can do
 
-- **Try 20 film simulations and 53 recipes** with before/after, strength and grain
+- **Try 20 film simulations and 55 recipes** with before/after, strength and grain
 - **Paste any other recipe** as text and get a filter for it
 - **Create or tweak a recipe** in the [playground](https://simroll.andrewsam.xyz/playground), with the same settings as the camera, and watch your photo change
 - **Open JPEG and RAW photos**, and HEIC in Safari, then save a full-size JPEG

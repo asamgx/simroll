@@ -93,3 +93,5 @@ scores leave those out. The filters add them, from measurements on an X-T4.
 | Kodak Plus-X 125 | 97.9% | 97.3% | 78.7% |
 | Classic B&W | 90.6% | 88.7% | 72.2% |
 | **Average** | **96.5%** | **94.6%** | **88.4%** |
+
+Film 35 and Leica X are made from their settings alone. There are no camera photos to score them with yet.

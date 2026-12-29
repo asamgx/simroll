@@ -5,10 +5,10 @@ import zlib
 import numpy as np
 
 import engine
-from colour import D65, TO_XYZ, read_cube
+from colour import D65, TO_XYZ, lattice, read_cube, write_cube
 from engine import is_grey
 from official import LOOKS
-from paths import FILTERS, WORK
+from paths import FILTERS, LAB, WORK
 from recipe_photos import read_credits
 from recipes import SETTINGS
 
@@ -66,10 +66,17 @@ if __name__ == '__main__':
         recipes.append(dict(id=r, **credits[r], settings=s, evidence='camera-tested', score=brief(fitted['recipe'][r]),
                             colourOnly=brief(fitted['colour_only'][r]), converter=brief(fitted['converter'][r]), clarity=fitted['clarity'][r],
                             grey=is_grey(s)))
+    # Recipes without camera photos: made from their settings alone, like one you paste in. They have no score
+    learned = dict(p=fitted['params'], **np.load(WORK / 'engine.npz'))
+    for r, v in json.loads((LAB / 'pipeline/more_recipes.json').read_text()).items():
+        s = v['settings']
+        table = engine.render(lattice(25).reshape(-1, 3), s, learned).reshape(25, 25, 25, 3)
+        save_table(r, table)
+        write_cube(FILTERS / f'recipes/{r}.cube', engine.render(lattice(33).reshape(-1, 3), s, learned).reshape(33, 33, 33, 3), v['name'])
+        recipes.append(dict(id=r, name=v['name'], by=v['by'], url=v['url'], settings=s, evidence='settings', score=None, colourOnly=None, converter=None, clarity=None, grey=is_grey(s)))
     recipes.sort(key=order)
     (APP / 'index.json').write_text(json.dumps(dict(looks=looks, recipes=recipes)))
     # The recipe engine: tables first (packed, 16 bits, blue changing fastest), then its numbers
-    learned = np.load(WORK / 'engine.npz')
     parts = [engine.SCENE / 2, engine.PROVIA, learned['film'] + .5, learned['set'] + .5]
     assert all(v.min() >= 0 and v.max() <= 1 for v in parts)
     (APP / 'engine.bin').write_bytes(zlib.compress(b''.join((v * 65535 + .5).astype('<u2').tobytes() for v in parts), 9))
@@ -104,8 +111,10 @@ if __name__ == '__main__':
              'The camera photos were made without the Kelvin or preset white balance of a recipe, and without its black and white tint. So the',
              'scores leave those out. The filters add them, from measurements on an X-T4.', '',
              table_row('Recipe', 'Filter', 'Filter, colour only', 'Converter'), table_row(*['---'] * 4)]
-    for r in recipes:
+    tested = [r for r in recipes if r['score']]
+    for r in tested:
         page.append(table_row(r['name'], f"{r['score']['match']}%", f"{r['colourOnly']['match']}%", f"{r['converter']['match']}%"))
-    page.append(table_row('**Average**', *[f"**{mean(r[k]['match'] for r in recipes)}%**" for k in ('score', 'colourOnly', 'converter')]))
+    page.append(table_row('**Average**', *[f"**{mean(r[k]['match'] for r in tested)}%**" for k in ('score', 'colourOnly', 'converter')]))
+    page += ['', ' and '.join(r['name'] for r in recipes if not r['score']) + ' are made from their settings alone. There are no camera photos to score them with yet.']
     (FILTERS / 'SCORES.md').write_text('\n'.join(page) + '\n')
-    print(page[-1])
+    print(page[-3])

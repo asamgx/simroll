@@ -1,0 +1,10 @@
+{
+ "film-35": {
+  "name": "Film 35", "by": null, "url": null,
+  "settings": {"sim": "classic-neg", "grain": "strong-large", "cce": "off", "fxb": "off", "wb": "auto", "kelvin": 0, "r": 4, "b": -4, "dr": null, "hl": 1, "sh": 0, "col": 3, "sharp": -4, "nr": null, "clarity": 0, "warm": 0, "green": 0}
+ },
+ "leica-x": {
+  "name": "Leica X", "by": "carlcruzsnaps", "url": "https://carlcruzsnaps.com/leica-x.html",
+  "settings": {"sim": "classic-chrome", "grain": "off", "cce": "strong", "fxb": "strong", "wb": "auto", "kelvin": 0, "r": 1, "b": -2, "dr": "auto", "hl": -1, "sh": 0, "col": 4, "sharp": 0, "nr": -4, "clarity": 0, "warm": 0, "green": 0}
+ }
+}

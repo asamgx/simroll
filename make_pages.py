@@ -18,11 +18,12 @@ films, recipes = [l for l in looks if l.get('film')], [l for l in looks if not l
 names = {l['id']: l['name'] for l in films}
 average = lambda rows, key='match': f'{sum(l[key] for l in rows) / len(rows):.1f}%'
 scored = [l for l in films if l.get('match')]
-FILM, RECIPE, PASTED = average(scored), average(recipes), average(recipes, 'converter')
+tested = [l for l in recipes if l.get('match')]
+FILM, RECIPE, PASTED = average(scored), average(tested), average(tested, 'converter')
 
 
 def score(l):
-    return 'Starting point' if l['id'] == 'provia' else f"{l['match']}%" if l.get('match') else 'Estimated'
+    return 'Starting point' if l['id'] == 'provia' else f"{l['match']}%" if l.get('match') else 'Not tested' if l.get('untested') else 'Estimated'
 
 
 FAQ = [
@@ -37,7 +38,7 @@ FAQ = [
 ]
 
 link = lambda l: f'<a href="./{l["id"]}">{escape(l["name"])}</a>'
-by = lambda l: f'<a href="{escape(l["url"])}">{escape(l["by"])}</a>' if l.get('url') else escape(l['by'])
+by = lambda l: 'Unknown' if not l['by'] else f'<a href="{escape(l["url"])}">{escape(l["by"])}</a>' if l.get('url') else escape(l['by'])
 row = lambda *cells: '<tr>' + ''.join(f'<td>{c}</td>' for c in cells) + '</tr>'
 head = lambda *cells: '<thead><tr>' + ''.join(f'<th scope="col">{c}</th>' for c in cells) + '</tr></thead>'
 title = f'{len(films)} Fujifilm film simulations and {len(recipes)} recipes for any photo'
@@ -98,7 +99,7 @@ table{{width:100%;border-collapse:collapse;font-size:15px}}th,td{{text-align:lef
 ## Questions
 
 ''' + '\n\n'.join(f'### {q}\n\n{a}' for q, a in FAQ[1:]) + '\n\n## Film simulations\n\n' + '\n'.join(f"- [{l['name']}]({SITE}{l['id']}): {score(l)}" for l in films)
-    + '\n\n## Recipes\n\n' + '\n'.join(f"- [{l['name']}]({SITE}{l['id']}): by {l['by']}, built on {names[l['sim']]}, {score(l)} match" for l in recipes) + '\n')
+    + '\n\n## Recipes\n\n' + '\n'.join(f"- [{l['name']}]({SITE}{l['id']}): by {l['by'] or 'an unknown creator'}, built on {names[l['sim']]}, {score(l) + ' match' if l['match'] else 'not camera-tested'}" for l in recipes) + '\n')
 (OUT / 'robots.txt').write_text(f'User-agent: *\nAllow: /\n\nSitemap: {SITE}sitemap.xml\n')
 urls = ''.join(f'<url><loc>{SITE}{v}</loc></url>\n' for v in ['', 'looks.html', 'playground'] + [l['id'] for l in looks])
 (OUT / 'sitemap.xml').write_text(f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}</urlset>\n')
@@ -162,13 +163,13 @@ for l in looks:
     if film:
         lead = f"{name} is a Fujifilm film simulation. {l['about']}"
     else:
-        lead = f"{name} is a Fujifilm {kind} by {l['by']}, built on {names[l['sim']]}."
+        lead = f"{name} is a Fujifilm {kind}{' by ' + l['by'] if l['by'] else ''}, built on {names[l['sim']]}."
         if l['tags']:
             lead += f" It suits {' and '.join({'daylight': 'daylight', 'portrait': 'portraits', 'night': 'night', 'indoor': 'indoor light'}[t] for t in l['tags'])}."
     summary = f'{lead} Try it on your own photo, or get it as a filter for Lightroom and Snapseed.'
-    closeness = '' if i == 'provia' else '<p>This one is an estimate. There are no camera photos to check it against yet.</p>' if l.get('estimated') else f"<p>It matches a real Fujifilm camera JPEG by {l['match']}%. That is the share of the test photo where the colour difference is hard to see.{unscored(l)}</p>"
-    others = [o for o in looks if o is not l and (o.get('film') if film else o.get('by') == l['by'] or o['sim'] == l['sim'] and not o.get('film'))][:8]
-    credit = '' if film else f'<p>{escape(l["by"])} created this recipe. <a href="{escape(l["url"])}">See the original</a>.</p><h2>Settings for a Fujifilm camera</h2><dl>' + ''.join(f'<dt>{a}</dt><dd>{b}</dd>' for a, b in settings(l)) + '</dl>'
+    closeness = '' if i == 'provia' else '<p>This one is an estimate. There are no camera photos to check it against yet.</p>' if l.get('estimated') else '<p>This one is made from the recipe’s settings alone. There are no camera photos to check it against yet.</p>' if l.get('untested') else f"<p>It matches a real Fujifilm camera JPEG by {l['match']}%. That is the share of the test photo where the colour difference is hard to see.{unscored(l)}</p>"
+    others = [o for o in looks if o is not l and (o.get('film') if film else l['by'] and o.get('by') == l['by'] or o['sim'] == l['sim'] and not o.get('film'))][:8]
+    credit = '' if film else (f'<p>{escape(l["by"])} created this recipe. <a href="{escape(l["url"])}">See the original</a>.</p>' if l['by'] else '<p>We don’t know who created this recipe.</p>') + '<h2>Settings for a Fujifilm camera</h2><dl>' + ''.join(f'<dt>{a}</dt><dd>{b}</dd>' for a, b in settings(l)) + '</dl>'
     text = f'''<main id="text"><h1>{escape(full)}</h1><p>{escape(lead)}</p><img src="share/{i}.jpg" width="1200" height="630" loading="lazy" alt="A photo before and after {escape(name)}">{credit}{closeness}
 <h2>Use it in Lightroom or Snapseed</h2><p>Tap Get filter. Lightroom gets an .xmp colour profile{', plus a preset for grain and clarity' if not film and (l['grain'] != 'off' or l['clarity']) else ''}. Snapseed gets a .cube look, which holds colour only.</p>
 <h2>More looks</h2><ul>{''.join(f'<li>{link(o)}</li>' for o in others)}<li><a href="./looks.html">Every look</a></li></ul></main>'''
