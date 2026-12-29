@@ -46,15 +46,16 @@ export async function xmpText(T, name, { grain = 'off', clarity = 0, bw = false,
   return `<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Simroll">\n <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">\n  <rdf:Description rdf:about=""\n    xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/"${attrs(head, '   ')}>${alt('Name', name, '   ')}${alt('ShortName', '', '   ')}${alt('SortName', '', '   ')}${alt('Group', group, '   ')}${alt('Description', '', '   ')}${kind === 'preset' ? look : ''}\n  </rdf:Description>\n </rdf:RDF>\n</x:xmpmeta>\n`
 }
 const CRC = Int32Array.from({ length: 256 }, (_, i) => { for (let k = 0; k < 8; k++) i = i & 1 ? i >>> 1 ^ 0xEDB88320 : i >>> 1; return i })
-export async function zip(files) {   // [[name, text]] -> Blob
-  const enc = new TextEncoder(), parts = [], dir = [], now = new Date, time = now.getHours() << 11 | now.getMinutes() << 5 | now.getSeconds() >> 1, date = now.getFullYear() - 1980 << 9 | now.getMonth() + 1 << 5 | now.getDate(); let at = 0, size = 0
-  for (const [name, text] of files) {
+export async function zip(files) {   // [[name, text]], or a generator so they needn't all be in memory -> Blob
+  const enc = new TextEncoder(), parts = [], dir = [], now = new Date, time = now.getHours() << 11 | now.getMinutes() << 5 | now.getSeconds() >> 1, date = now.getFullYear() - 1980 << 9 | now.getMonth() + 1 << 5 | now.getDate(); let at = 0, size = 0, count = 0
+  for await (const [name, text] of files) {
+    count++
     const n = enc.encode(name), raw = enc.encode(text), z = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()); let c = -1; for (const v of raw) c = c >>> 8 ^ CRC[(c ^ v) & 255]
     const head = new DataView(new ArrayBuffer(26)); [20, 0x800, 8, time, date].forEach((v, i) => head.setUint16(i * 2, v, true)); [~c, z.length, raw.length].forEach((v, i) => head.setUint32(10 + i * 4, v, true)); head.setUint16(22, n.length, true)
     const local = Uint8Array.of(80, 75, 3, 4), tail = new DataView(new ArrayBuffer(14)); tail.setUint32(10, at, true)   // comment length, disk, attributes, then where the file starts
     parts.push(local, head.buffer, n, z); dir.push(Uint8Array.of(80, 75, 1, 2, 20, 0), head.buffer, tail.buffer, n); at += 30 + n.length + z.length; size += 46 + n.length
   }
-  const end = new DataView(new ArrayBuffer(22)); [80, 75, 5, 6].forEach((v, i) => end.setUint8(i, v)); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, size, true); end.setUint32(16, at, true)
+  const end = new DataView(new ArrayBuffer(22)); [80, 75, 5, 6].forEach((v, i) => end.setUint8(i, v)); end.setUint16(8, count, true); end.setUint16(10, count, true); end.setUint32(12, size, true); end.setUint32(16, at, true)
   return new Blob([...parts, ...dir, end.buffer], { type: 'application/zip' })
 }
 

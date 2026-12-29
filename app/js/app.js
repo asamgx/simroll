@@ -5,6 +5,8 @@ import { parseRecipe, recipe, GREY } from './convert.js'
 import { playground, toLink, fromLink } from './play.js'
 import { readInfo, writeInfo, withInfo } from './exif.js'
 import { infoPage } from './info.js'
+import { backupFile, readBackup } from './backup.js'
+import { darkroom, secret } from './darkroom.js'
 import { fullScreen } from './zoom.js'
 window.openRaw=openRaw;window.isRaw=n=>RAW.test(n)
 const $=s=>document.querySelector(s),D=Math.min(2,devicePixelRatio||1);await document.fonts.load('900 40px Anybody').catch(()=>{});const looks=dress(FL.looks)
@@ -15,7 +17,7 @@ const mine=l=>l.mine,fav=l=>FL.favs.has(l.id),KINDS=[['Film simulations',l=>l.fi
 const PAGE=document.documentElement.dataset,PAGED='look' in PAGE,HERE=new URL('.',location.href).href,START=looks.find(l=>l.id===(PAGE.look||'classic-chrome')),NAMES='Simroll: Fujifilm film simulations and recipes for any photo';let at0=START
 function address(l){if(!PAGED||l===at0)return;at0=l;history.replaceState(null,'',l.mine?HERE:HERE+l.id);document.title=l.mine?NAMES:`${l.name.replace(/ recipe$/,'')} Fujifilm ${l.film?'film simulation':'recipe'} | Simroll`}
 let cur=START,k=1,cmp=true,pos=.5,held=false,list=looks,kind=0,chip=0,grain='recipe'
-const wide=matchMedia('(min-width:900px)'),art=(l,w=200)=>{const c=el('canvas',{width:w,height:w*1.36});front(c.getContext('2d'),l,0,0,w,w*1.36);return c},box=l=>el('button',{ariaLabel:l.name,onclick:()=>choose(l)},art(l)),boxes=new Map(looks.map(l=>[l,box(l)])),newBoxes=[el('button',{className:'new',onclick:()=>play({name:'New recipe',s:{}})},'Create a recipe'),el('button',{className:'new',onclick:()=>pasteSheet()},'Paste a recipe')]
+const wide=matchMedia('(min-width:900px)'),art=(l,w=200)=>{const c=el('canvas',{width:w,height:w*1.36});front(c.getContext('2d'),l,0,0,w,w*1.36);return c},box=l=>el('button',{ariaLabel:l.name,onclick:()=>choose(l)},art(l)),boxes=new Map(looks.map(l=>[l,box(l)])),newBoxes=[el('button',{className:'new',onclick:()=>play({name:'New recipe',s:{}})},'Create a recipe'),el('button',{className:'new',onclick:()=>pasteSheet()},'Paste a recipe')],backUp=el('button',{className:'new',onclick:()=>backupSheet()},'Back up or load')
 const grainOf=()=>{const own=FL.mix(cur).grain;return grain==='recipe'?own:grain==='off'?'off':grain+'-'+(own.split('-')[1]||'small')},opts=()=>({...FL.mix(cur),grain:grainOf(),strength:k})
 let ready=false   // false until the first photo is there
 function draw(){if(ready)FL.paint($('#photo'),held?null:cur.id,held?{}:{...opts(),split:cmp?pos:0})}
@@ -32,7 +34,7 @@ const star=()=>$('#star').setAttribute('aria-pressed',fav(cur));$('#star').oncli
 let late;const edited=()=>{clearTimeout(late);const t=$('#cmpui .r');t.textContent='Edited';if(!FL.has(cur.id))late=setTimeout(()=>{if(!FL.has(cur.id))t.textContent='Loading…'},250)}
 function choose(l,scroll){cur=l;$('#tweak').textContent=l.mine?'Edit':'Tweak';address(l);star();name();grains();$('#sub span').textContent=l.film?(l.estimated?'Film simulation, estimated':'Film simulation'):NIGHT(l)?'Made for night. Turns daylight teal.':FL.facts(l)+(l.by?`. By ${l.by}`:'');for(const[x,b]of boxes)b.setAttribute('aria-pressed',x===l);draw();edited();table(l.id).then(t=>{FL.full(l.id,t);if(cur===l){edited();draw();dispatchEvent(new Event('look'))}}).catch(()=>{if(cur===l&&!FL.has(l.id)){clearTimeout(late);$('#cmpui .r').textContent='Not loaded';FL.say('That look didn’t load. Check your connection and tap it again.',5000)}});if(scroll){const b=boxes.get(l),t=$('#tray');wide.matches?t.scrollTop=b.offsetTop-t.clientHeight/2+58:t.scrollLeft=b.offsetLeft-t.clientWidth/2+43}}
 const press=(box,i)=>[...box.children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j))
-function tray(i){chip=i;list=looks.filter(l=>KINDS[kind][1](l)&&KINDS[kind][2][i][1](l));$('#tray').replaceChildren(...(kind===1&&(i===0||i===2)?newBoxes:[]),...list.map(l=>boxes.get(l)),...(i===1&&!list.length?[el('p',{className:'none'},'Tap the star next to a name to keep it here.')]:[]));press($('#chips'),i);$('#tray').scrollTo(0,0);if(list.includes(cur))choose(cur,true)}
+function tray(i){chip=i;list=looks.filter(l=>KINDS[kind][1](l)&&KINDS[kind][2][i][1](l));$('#tray').replaceChildren(...(kind===1&&(i===0||i===2)?newBoxes:[]),...(kind===1&&i===2?[backUp]:[]),...list.map(l=>boxes.get(l)),...(i===1&&!list.length?[el('p',{className:'none'},'Tap the star next to a name to keep it here.')]:[]));press($('#chips'),i);$('#tray').scrollTo(0,0);if(list.includes(cur))choose(cur,true)}
 function show(i){kind=i;press($('#kinds'),i);$('#chips').replaceChildren(...KINDS[i][2].map(([t],j)=>el('button',{onclick:()=>tray(j)},t)));$('#chips').scrollTo(0,0);tray(0)}
 const step=d=>{if(!list.length||P.on)return;const i=list.indexOf(cur);choose(list[(i+d+list.length)%list.length],true)}
 const counts=()=>$('#kinds').replaceChildren(...KINDS.map(([t,f],i)=>{const b=el('button',{onclick:()=>show(i)},`${t} (${looks.filter(f).length})`);b.setAttribute('aria-pressed',i===kind);return b}));counts()
@@ -44,7 +46,7 @@ w.onpointerdown=e=>{d=e.clientX;w.setPointerCapture(e.pointerId);if(cmp)at(e);el
 addEventListener('keydown',e=>{if(P.on||e.target.type==='range'||S.open||$('#full').open)return;if(e.key==='ArrowRight'){step(1);e.preventDefault()}if(e.key==='ArrowLeft'){step(-1);e.preventDefault()}})
 
 // The sheet: get the filter, read about it, or choose a photo
-const S=$('#sheet'),close=()=>el('button',{className:'b',onclick:()=>S.close()},'Close'),fill=(...c)=>{S.classList.remove('wide');S.replaceChildren(el('div',{className:'in'},...c));if(!S.open)S.showModal();S.scrollTop=0};S.onclick=e=>{if(e.target===S)S.close()}
+const S=$('#sheet'),close=()=>el('button',{className:'b',onclick:()=>S.close()},'Close'),fill=(...c)=>{S.classList.remove('wide','lab');S.replaceChildren(el('div',{className:'in'},...c));if(!S.open)S.showModal();S.scrollTop=0};S.onclick=e=>{if(e.target===S)S.close()}
 const steps=(...x)=>el('ol',{},...x.map(t=>el('li',{},t))),h=t=>el('h3',{},t),p=(...t)=>el('p',{},...t)
 const word=v=>v[0].toUpperCase()+v.slice(1).replace(/-(\d)/,' $1'),sg=v=>+v>0?'+'+ +v:+v<0?'−'+-v:'0'
 function settings(l){const s=l.s,[a,z]=s.grain.split('-'),wb=s.wb==='kelvin'?s.kelvin+' K':word(s.wb),R=[['Film simulation',FL.SIM[s.sim]||s.sim],['Grain',s.grain==='off'?'Off':`${word(a)}, ${z}`],['Color Chrome Effect',word(s.cce)],['Color Chrome FX Blue',word(s.fxb)],['White balance',`${wb}, ${sg(s.r)} red, ${sg(s.b)} blue`],s.dr==null?null:['Dynamic range',s.dr==='auto'?'Auto':'DR'+s.dr],['Highlight',sg(s.hl)],['Shadow',sg(s.sh)],l.bw?null:['Color',sg(s.col)],s.warm||s.green?['Black and white toning',`${sg(s.warm)} warm/cool, ${sg(s.green)} magenta/green`]:null,['Sharpness',sg(s.sharp)],s.nr==null?null:['Noise reduction',sg(s.nr)],['Clarity',sg(s.clarity)],+s.ev?['Exposure',sg(s.ev)]:null].filter(Boolean);return el('dl',{},...R.flatMap(([x,y])=>[el('dt',{},x),el('dd',{},y)]))}
@@ -53,7 +55,10 @@ const tested=looks.filter(l=>!l.film&&l.converter),avg=k=>(tested.reduce((a,l)=>
 
 // Recipes people paste in. They are kept in this browser only
 const store=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage[k]||'null');localStorage[k]=JSON.stringify(v)}catch{return null}}
-const keep=()=>store('simroll-recipes',looks.filter(mine).map(({id,name,url,s,from})=>({id,name,url,s,from})))
+let waiting=store('simroll-recipes')||[]   // saved, but not on the shelf yet: still loading, or it didn't load this time
+const saved=()=>[...looks.filter(mine).map(({id,name,url,s,from})=>({id,name,url,s,from})),...waiting.filter(r=>!FL.by[r.id])],keep=()=>store('simroll-recipes',saved())
+let turn=Promise.resolve();const shelve=()=>turn=turn.then(fillShelf)   // one at a time
+async function fillShelf(){for(const r of[...waiting].reverse())if(!FL.by[r.id])await build(r).catch(e=>console.warn('Saved recipe skipped',e));waiting=waiting.filter(r=>!FL.by[r.id])}
 const startOf=id=>{const l=FL.by[id];return l&&!l.film&&!l.mine&&l.s?l:null}
 async function build({id,name,url,s,from}){
   const T=await recipe(s,startOf(from)),g=tri(T,.5,.5,.5),l={id,name,url,s,from:startOf(from)?.id,mine:true,sim:s.sim,grain:s.grain,clarity:s.clarity,cl:T.cl,bw:GREY.test(s.sim),tags:[],warm:(g[0]-g[2])*255}
@@ -71,6 +76,17 @@ function pasteSheet(){
     const miss=Object.keys(LABEL).filter(k=>!found.includes(k)&&!(['col','cce','fxb'].includes(k)&&GREY.test(s.sim)));S.close();play({name:'Pasted recipe',s,url,fresh:true});FL.say(miss.length?`Settings filled in. Not found, so left at zero: ${miss.map(k=>LABEL[k]).join(', ')}.`:'Settings filled in. Check them, or change anything.',miss.length?7000:4000)
   }
   fill(el('div',{className:'top'},el('div',{},el('h2',{},'Paste a recipe'),p('Copy the settings from any Fujifilm recipe. You can check and change them next.')),close()),el('label',{className:'f',htmlFor:'rt'},'Settings'),text,out,go)
+}
+function backupSheet(){
+  const n=saved().length,file=n&&backupFile(saved(),[...FL.favs]),out=el('div',{role:'status'}),pick=el('input',{type:'file',accept:'.json,application/json',hidden:true}),load=el('button',{className:'b go',onclick:()=>pick.click()},'Load from a file'),save=el('button',{className:'b f go'},n===1?'Save 1 recipe to a file':`Save ${n} recipes to a file`),bad=m=>out.replaceChildren(el('p',{className:'err'},m))
+  save.onclick=()=>{const a=el('a',{href:URL.createObjectURL(file),download:file.name});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2e4);save.textContent='Saved ✓'}
+  pick.onchange=async()=>{
+    const f=pick.files[0];pick.value='';if(!f)return;const r=f.size<5e6?readBackup(await f.text().catch(()=>''),saved()):null;if(!r)return bad('That isn’t a Simroll backup. Choose the file you saved from here.')
+    load.disabled=true;waiting=[...r.added,...waiting];keep();if(r.added.some(a=>!(store('simroll-recipes')||[]).some(b=>b.id===a.id))){waiting=waiting.filter(w=>!r.added.includes(w));load.disabled=false;return bad('This browser didn’t allow saving. Turn off private browsing and try again.')}
+    await shelve();for(const id of r.favourites)if(FL.by[id]&&!FL.favs.has(id))FL.fav(id)
+    const a=r.added.length,late=r.added.filter(x=>!FL.by[x.id]).length;S.close();counts();show(1);tray(2);star();FL.say((a?a===1?'1 recipe added.':a+' recipes added.':r.already?'You already have all of these.':'There were no recipes in that file.')+(a&&r.already?` You already had ${r.already}.`:'')+(late?` ${late} will show up when you’re back online.`:''),5000)
+  }
+  fill(el('div',{className:'top'},el('div',{},el('h2',{},'Back up your recipes'),p('Your recipes and favourites are only kept in this browser. Save them to a file to keep them safe, or load that file on another device.')),close()),...(n?[save,...(navigator.canShare?.({files:[file]})?[el('button',{className:'b go',onclick:()=>navigator.share({files:[file]}).catch(e=>{if(e.name!=='AbortError')bad('Sharing didn’t work. Save the file instead.')})},'Send to another app')]:[])]:[]),load,pick,out,el('p',{className:'note'},'Loading adds to what you have here. It never replaces or deletes a recipe.'))
 }
 // The playground: starts from zero, a pasted recipe, a shared link, or any look
 let before
@@ -136,11 +152,12 @@ $('#save').onclick=async()=>{
 }
 const PAGES=['about','accuracy','credits'],info=v=>{fill(...infoPage(v,{el,link,h,p,close,looks,go:info}));S.classList.add('wide');history.replaceState(null,'','#'+v)};$('#info-b').onclick=()=>info('about');S.addEventListener('close',()=>{if(PAGES.includes(location.hash.slice(1)))history.replaceState(null,'',location.pathname+location.search)});const route=()=>{const v=location.hash.slice(1);if(v.startsWith('recipe?'))return play(shared(location.href));if(v==='playground')return play({name:'New recipe',s:{}});if(PAGES.includes(v))return info(v);const l=v&&looks.find(x=>x.id===v);if(l){S.close();show(l.film?0:1);choose(l,true);history.replaceState(null,'',location.pathname+location.search)}};addEventListener('hashchange',route)
 w.addEventListener('pointerdown',()=>w.classList.add('drag'));for(const e of['pointerup','pointercancel','lostpointercapture'])w.addEventListener(e,()=>w.classList.remove('drag'))
+secret($('h1'),darkroom({el,p,close,fill,S,looks,mix:FL.mix,store,say:FL.say}))
 fullScreen({look:()=>cur,opts,step,done:size})
 // The app is ready to use before its first photo is: a blurred copy holds the place, at the same size
 FL.photo.w=+$('#blur').getAttribute('width');FL.photo.h=+$('#blur').getAttribute('height');addEventListener('resize',size);show(cur.film?0:1);choose(cur,true);size();new ResizeObserver(size).observe($('#stage'));document.body.classList.add('on');if('play'in PAGE&&!location.hash)play({name:'New recipe',s:{}});else route()
 busy=(async()=>{const l=cur;try{const[ok]=await Promise.all([FL.sample(+PAGE.photo||0),FL.has(l.id)?0:table(l.id).then(t=>FL.full(l.id,t)).catch(()=>0)]);if(ok)reveal()}catch(e){console.warn(e);FL.say('The sample photo didn’t load. You can still open your own.',7000)}})();await busy
 for(const src of DATA.thumbs)new Image().src=src   // ready before the photo chooser opens
 if(!window.LUTS)document.body.append(el('script',{src:'previews.js',onload:()=>{edited();draw()}}))
-for(const r of(store('simroll-recipes')||[]).reverse())if(!FL.by[r.id])await build(r).catch(e=>console.warn('Saved recipe skipped',e))
+await shelve()
 counts();if(kind===1&&!P.on)tray(chip);if(/^#mine/.test(location.hash))route();window.ready=1

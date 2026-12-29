@@ -74,3 +74,5 @@ body:not(.play) :is(#ho,#ph,#play),body.play :is(header:not(#ph),#info,#pick){di
 @media(min-width:900px){body.play{grid-template:auto minmax(0,1fr) 24px/minmax(0,1fr) 452px}#ph{grid-column:1/3}#ph strong{font-size:22px}#play{grid-area:2/2/4/3;overflow:auto;display:flex;flex-direction:column;gap:20px;padding-top:6px}#pt{order:-1;margin:0}#pe{height:auto}.sims{flex-wrap:wrap;overflow:visible;gap:12px}#pt>button:not(.b),#pt .b{height:60px}}
 @media(max-height:480px) and (max-width:899px){body.play{overflow:auto;height:auto;grid-template:auto 70vh auto/minmax(0,1fr)}}
 .toast{pointer-events:none}body.play .toast{top:max(64px,calc(env(safe-area-inset-top) + 54px))}body.play .toast:not(.on){translate:-50% -160px}
+h1{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}h1 svg{transition:transform .12s}
+#sheet.lab{--ink:#ff7a66;--soft:#d9705f;background:#240306;color:var(--ink)}#sheet.lab .b.f,#sheet.lab .seg [aria-pressed=true]{color:#240306}#sheet.lab .seg button{font-size:14px;white-space:nowrap;padding:0 2px}#sheet.lab .sw input{background:#240306}#sheet.lab .sw:has(:disabled){opacity:.5}
