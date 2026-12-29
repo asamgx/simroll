@@ -1,14 +1,16 @@
-"""Step 6. Gather everything the web app needs into filters/app, and write the scores as a readable page."""
+"""Step 7. Gather everything the web app needs into filters/app, and write the scores as a readable page."""
 import json
+import zlib
 
 import numpy as np
 
 import engine
 from colour import D65, TO_XYZ, read_cube
+from engine import is_grey
 from official import LOOKS
 from paths import FILTERS, WORK
-from recipe_photos import SCENES
-from recipes import SETTINGS, describe, family, is_grey, read_credits
+from recipe_photos import read_credits
+from recipes import SETTINGS
 
 APP = FILTERS / 'app'
 
@@ -59,17 +61,25 @@ if __name__ == '__main__':
 
     looks.sort(key=order)
     recipes = []
-    for i, (r, s) in enumerate(SETTINGS.items()):
+    for r, s in SETTINGS.items():
         save_table(r, tuned[r])
         recipes.append(dict(id=r, **credits[r], settings=s, evidence='camera-tested', score=brief(fitted['recipe'][r]),
                             colourOnly=brief(fitted['colour_only'][r]), converter=brief(fitted['converter'][r]), clarity=fitted['clarity'][r],
-                            describe=describe(s), family=family(s), grey=is_grey(s), borrow=fitted['borrowed'][i]))
+                            grey=is_grey(s)))
     recipes.sort(key=order)
     (APP / 'index.json').write_text(json.dumps(dict(looks=looks, recipes=recipes)))
-    (APP / 'converter.json').write_text(json.dumps(dict(
-        params=fitted['params'], scenes=SCENES, tone=engine.TONE[::4].tolist(), rgb2xyz=TO_XYZ['srgb'].tolist(),
-        xyz2rgb=np.linalg.inv(TO_XYZ['srgb']).tolist(), white=D65.tolist(),
-        highlight=[v.tolist() for v in engine.HIGHLIGHT], shadow=[v.tolist() for v in engine.SHADOW])))
+    # The recipe engine: tables first (packed, 16 bits, blue changing fastest), then its numbers
+    learned = np.load(WORK / 'engine.npz')
+    parts = [engine.SCENE / 2, engine.PROVIA, learned['film'] + .5, learned['set'] + .5]
+    assert all(v.min() >= 0 and v.max() <= 1 for v in parts)
+    (APP / 'engine.bin').write_bytes(zlib.compress(b''.join((v * 65535 + .5).astype('<u2').tobytes() for v in parts), 9))
+    (APP / 'engine.json').write_text(json.dumps(dict(
+        params=fitted['params'], films=engine.SIMS, sizes=[engine.SCENE.shape[0], engine.PROVIA.shape[0], learned['film'].shape[1]], reach=engine.REACH,
+        rgb2xyz=TO_XYZ['srgb'].tolist(), xyz2rgb=np.linalg.inv(TO_XYZ['srgb']).tolist(), white=D65.tolist(),
+        sensor=engine.SENSOR.tolist(), unsensor=np.linalg.inv(engine.SENSOR).tolist(),
+        highlight=[v.tolist() for v in engine.HIGHLIGHT], shadow=[v.tolist() for v in engine.SHADOW],
+        kelvin=[list(engine.KELVIN), list(engine.KELVIN.values())], presets=engine.PRESETS, fluorescent=engine.FLUORESCENT,
+        tint=engine.TINT, tintShape=engine.TINT_SHAPE)))
 
     page = ['# Scores', '',
             'Every score compares a filter with a real Fujifilm camera JPEG it has not seen. **Match** is the share of the photo whose',
@@ -87,10 +97,12 @@ if __name__ == '__main__':
     page += [table_row('**Average**', f"**{mean(v['filter']['match'] for v in done)}%**", mean((v['filter']['mean'] for v in done), 2),
                        mean((v['filter']['p95'] for v in done), 2), f"**{mean(v['handheld_even']['match'] for v in done)}%**",
                        f"{mean(v['handheld']['match'] for v in done)}%"), '',
-             'Acros, Monochrome and their Ye and R versions are estimated from recipes and have no score of their own.', '',
+             'Acros, Monochrome and their Ye and R versions are estimated from X-T4 example photos and have no score of their own.', '',
              '## Recipes', '',
              'Five scenes from a real camera. *Filter* is scored on a scene left out of its fit. *Converter* uses the settings alone and is',
-             'scored on recipes left out of its tuning, which is what to expect for a recipe you paste in.', '',
+             'scored on recipes left out of its learning, which is what to expect for a recipe you paste in.', '',
+             'The camera photos were made without the Kelvin or preset white balance of a recipe, and without its black and white tint. So the',
+             'scores leave those out. The filters add them, from measurements on an X-T4.', '',
              table_row('Recipe', 'Filter', 'Filter, colour only', 'Converter'), table_row(*['---'] * 4)]
     for r in recipes:
         page.append(table_row(r['name'], f"{r['score']['match']}%", f"{r['colourOnly']['match']}%", f"{r['converter']['match']}%"))

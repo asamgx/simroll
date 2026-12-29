@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from PIL import Image
 
-from colour import decode
+from colour import LUMA, decode
 from paths import RECIPES, WORK, WORKERS
 
 SCENES = ['shophouse', 'market', 'hall', 'skyline', 'hotel']
@@ -37,9 +37,23 @@ def read_credits():
     return out
 
 
+# The camera can't be told a black and white tint over USB, so the makers of these photos painted it on afterwards (tone() in
+# their render.js). It is taken off again here: warm / cool, magenta / green.
+PAINTED = {k: (s['warm'], s['green']) for k, s in read_settings().items() if s['warm'] or s['green']}
+
+
+def untint(a, setting):
+    warm, green = setting
+    grey = np.linspace(0, 1, 1025)
+    k = .014 * np.sin(np.pi * grey)
+    painted = np.clip(np.stack([grey + k * (warm + green), grey - 1.2 * k * green, grey + k * (green - warm)], 1), 0, 1)
+    return np.repeat(np.interp(a @ LUMA, painted @ LUMA, grey)[..., None], 3, -1)
+
+
 def load(scene, key, k):
     """Linear photo, shrunk k times."""
-    a = decode(np.asarray(Image.open(RECIPES / scene / f'{key}.jpg').convert('RGB'), float) / 255)
+    a = np.asarray(Image.open(RECIPES / scene / f'{key}.jpg').convert('RGB'), float) / 255
+    a = decode(untint(a, PAINTED[key]) if key in PAINTED else a)
     return a.reshape(a.shape[0] // k, k, a.shape[1] // k, k, 3).mean((1, 3))
 
 

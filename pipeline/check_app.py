@@ -17,15 +17,12 @@ CASES = [dict(sim=s, **c) for s, c in [
     ('nostalgic-neg', dict(wb='kelvin', kelvin=10000)), ('pro-neg-hi', dict(wb='shade')), ('pro-neg-std', dict(wb='fluorescent-1')), ('provia', dict(wb='fluorescent-2')), ('astia', dict(wb='fluorescent-3')),
     ('eterna-bleach', dict(wb='incandescent')), ('acros-g', dict(warm=18, green=-18)), ('monochrome-g', dict(warm=-5, green=5, r=4, hl=2)), ('acros-r', dict(sh=2, clarity=3))]]
 
-fitted = json.loads((WORK / 'recipes.json').read_text())
-params, borrowed = np.array(list(fitted['params'].values())), np.array(fitted['borrowed'])
+saved = np.load(WORK / 'engine.npz')
+learned = dict(p=json.loads((WORK / 'recipes.json').read_text())['params'], film=saved['film'], set=saved['set'])
 points = np.random.default_rng(1).integers(0, 17, (24, 3))
 out = []
 for s in [R.SETTINGS[r] for r in R.ALL] + CASES:
     s = {**PLAIN, **s}
-    R.SETTINGS['case'] = s
-    x = render(points / 16, s, params)
-    y = np.clip(x + R.colour_terms(x) @ (R.similarity(['case'], R.ALL) @ borrowed).reshape(15, 3), 0, 1)
-    out.append({'settings': {k: s[k] for k in PLAIN}, 'colours': y.round(4).tolist()})
+    out.append({'settings': {k: s[k] for k in PLAIN}, 'colours': render(points / 16, s, learned).round(4).tolist()})
 Path(__file__).with_name('app_check.json').write_text(json.dumps({'points': points.tolist(), 'cases': out}, default=float))
 print(len(out), 'sets of settings,', len(points), 'colours each')

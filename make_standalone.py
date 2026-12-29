@@ -48,8 +48,8 @@ if __name__ == '__main__':
     data['samples'] = ['data:image/jpeg;base64,' + b64((APP / s).read_bytes()) for s in data['samples']]
     data['thumbs'] = ['data:image/jpeg;base64,' + b64((APP / s).read_bytes()) for s in data['thumbs']]
     luts = (APP / 'previews.js').read_text()
-    bins = {f.stem: b64(zlib.compress(f.read_bytes(), 9)) for f in sorted((APP / 'filters').glob('*.bin'))}
-    converter = [json.loads((APP / f'filters/{n}.json').read_text()) for n in ('converter', 'index')]
+    bins = {f.stem: b64(f.read_bytes() if f.stem == 'engine' else zlib.compress(f.read_bytes(), 9)) for f in sorted((APP / 'filters').glob('*.bin'))}
+    converter = json.loads((APP / 'filters/engine.json').read_text())
     css = (APP / 'style.css').read_text().replace('fonts/anybody.woff2', 'data:font/woff2;base64,' + b64((APP / 'fonts/anybody.woff2').read_bytes()))
     html = re.sub(r'<!-- Load together.*?<!-- end -->\n', '', (APP / 'index.html').read_text(), flags=re.S)
     for old, new in [

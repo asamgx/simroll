@@ -1,4 +1,4 @@
-// Recipe text -> camera settings -> filter table. Same maths as pipeline/engine.py and pipeline/recipes.py.
+// Recipe text -> camera settings -> filter table. Same maths as pipeline/engine.py.
 import { table, tri } from './files.js'
 const SIMS = [['eterna-bleach', /(eterna )?bleach bypass/], ['eterna', /eterna( cinema)?/], ['classic-chrome', /classic chrome/], ['classic-neg', /classic neg(ative)?\b/], ['nostalgic-neg', /nostalgic neg(ative)?\b/],
   ['reala-ace', /reala( ace)?/], ['pro-neg-hi', /pro\.? ?neg(ative)?\.? ?hi(gh)?\b/], ['pro-neg-std', /pro\.? ?neg(ative)?\.? ?st(an)?d(ard)?\b/], ['velvia', /velvia/], ['astia', /astia/], ['provia', /provia/],
@@ -42,45 +42,56 @@ export function parseRecipe(text) {
 const clamp = v => v < 0 ? 0 : v > 1 ? 1 : v, dec = v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4, enc = v => v <= .0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - .055
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t) }
 const interp = (x, X, Y) => { const n = X.length; if (x <= X[0]) return Y[0]; if (x >= X[n - 1]) return Y[n - 1]; let a = 0, b = n - 1; while (b - a > 1) { const m = (a + b) >> 1; X[m] <= x ? a = m : b = m } return Y[a] + (Y[b] - Y[a]) * (x - X[a]) / (X[b] - X[a]) }
-// Error left over by the engine, borrowed from camera-tested recipes with similar settings
-function borrowed(E, S) {
-  const o = k => ({ off: 0, weak: .5, strong: 1 })[S[k]], mk = S.wb === 'kelvin' ? 1e4 / S.kelvin : ({ daylight: 1.89, shade: 1.33, 'fluorescent-1': 1.6, 'fluorescent-2': 2.1, 'fluorescent-3': 2.4, incandescent: 3.3 })[S.wb] ?? 1.8, mono = /^(acros|mono)/.test(S.sim), fam = mono ? S.sim.split('-')[0] : S.sim
-  const f = [S.hl / 2, S.sh / 2, S.col / 3, S.clarity / 4, S.r / 5, S.b / 5, (mk - 1.8) / .4, S.wb.startsWith('auto') ? 0 : .7, o('cce') * .8, o('fxb') * .8], c = new Float64Array(45)
-  for (const r of E.recipes) if (r.mono === mono) { const same = fam === r.fam ? 1 : 0, d = f.reduce((a, v, i) => a + (v - r.feat[i]) ** 2, 0), g = Math.exp(-d / 4.5), k = .4 * same + .2 * g + .4 * same * g + .15 * f.reduce((a, v, i) => a + v * r.feat[i], 0); for (let i = 0; i < 45; i++) c[i] += k * r.borrow[i] }
-  return ([r, g, b]) => { const m = (r + g + b) / 3, q = m * (1 - m), h = m - .5; r -= m; b -= m; const p = [q, q * h, q * h * h * 4, r, b, r * m, b * m, r * m * m, b * m * m, r * r, b * b, r * b, r * r * m, b * b * m, r * b * m]; g -= m; return [r + m, g + m, b + m].map((v, k) => clamp(p.reduce((a, w, i) => a + w * c[i * 3 + k], v))) }
+const Q = 6 / 29, LEVEL = { off: 0, weak: .5, strong: 1 }, SET = [-2, -1, 0, 1, 2, 3, 4], mul = (m, a, b, c) => m.map(r => r[0] * a + r[1] * b + r[2] * c)
+// A colour from a table that starts at `at` in T, blue changing fastest. Adds it to o, times k
+function pick(T, at, n, r, g, b, o, k = 1) {
+  const m = n - 1; r = clamp(r) * m; g = clamp(g) * m; b = clamp(b) * m; const i = Math.min(m - 1, r | 0), j = Math.min(m - 1, g | 0), l = Math.min(m - 1, b | 0); r -= i; g -= j; b -= l
+  for (let q = 0; q < 8; q++) { const x = q >> 2, y = q >> 1 & 1, z = q & 1, w = k * (x ? r : 1 - r) * (y ? g : 1 - g) * (z ? b : 1 - b), p = at + (((i + x) * n + j + y) * n + l + z) * 3; o[0] += w * T[p]; o[1] += w * T[p + 1]; o[2] += w * T[p + 2] } return o
 }
-// E: converter numbers, S: settings, base: film simulation table (null for Provia)
+// Light gains (log red, green, blue) of a white balance, compared with daylight
+function lightGain(E, S) {
+  if (S.wb.startsWith('auto')) return [0, 0, 0]
+  const at = k => [0, 1, 2].map(c => interp(Math.log(k), E.kelvin[0].map(Math.log), E.kelvin[1].map(v => v[c]))), g = S.wb === 'kelvin' ? at(S.kelvin) : E.presets[S.wb] || at(E.fluorescent[S.wb])
+  return g.map((v, c) => v - E.presets.daylight[c])
+}
+// E: engine numbers, S: settings, base: film simulation table (null for Provia). Same steps as render() in pipeline/engine.py
 function makeRender(E, S, base) {
-  const P = Object.fromEntries(E.names.map((n, i) => [n, E.p[i]])), G = E.tone.map((_, i) => i / (E.tone.length - 1)), M = E.rgb2xyz, W = E.white, I = E.xyz2rgb, SET = [-2, -1, 0, 1, 2, 3, 4], mono = /^(acros|mono)/.test(S.sim), q = 6 / 29
-  const g = ['r', 'g', 'b'].map(c => P[`r_${c}`] * S.r + P[`r2_${c}`] * S.r * Math.abs(S.r) / 9 + P[`b_${c}`] * S.b + P[`b2_${c}`] * S.b * Math.abs(S.b) / 9)
-  if (!S.wb.startsWith('auto') && !/^(acros|mono)/.test(S.sim)) { const av = k => E.scenes.reduce((a, s) => a + P[k + s], 0) / E.scenes.length, m = S.wb === 'kelvin' ? 1e4 / S.kelvin : P['wb_' + S.wb], t = S.wb === 'kelvin' ? 0 : P['tint_' + S.wb], d = m - av('T_'); g[0] -= P.k_r * d; g[1] += P.k_g * d + t - av('t_'); g[2] -= P.k_b * d }
-  const gain = g.map(Math.exp), curve = (T, s) => T[1].map(r => interp(s, SET, r)), H = curve(E.hl, S.hl), Z = curve(E.sh, S.sh), hk = S.hl > 0 ? P['hl+'] : P['hl-'], zk = S.sh > 0 ? P['sh+'] : P['sh-']
-  return (...e) => {
-    e = e.map((v, c) => clamp(interp(enc(Math.max(dec(interp(v, E.tone, G)), 1e-6) * gain[c]), G, E.tone)))
-    if (base) e = tri(base, ...e)
-    const l = e.map(v => dec(clamp(v))), F = M.map((r, i) => { const v = (r[0] * l[0] + r[1] * l[1] + r[2] * l[2]) / W[i]; return v > q ** 3 ? Math.cbrt(v) : v / (3 * q * q) + 4 / 29 })
-    let L = 116 * F[1] - 16, a = 500 * (F[0] - F[1]), b = 200 * (F[1] - F[2]); const C = Math.hypot(a, b)
-    if (!mono) {
-      const t = Math.atan2(b, a), h = (t * 180 / Math.PI + 360) % 360; let k = 1 + P.col * S.col
-      if (S.cce !== 'off') { const st = S.cce === 'strong'; L -= (st ? P.cce_s : P.cce_w) * interp(L, [7, 22, 37, 52, 65], st ? [3.5, 4.7, 4.7, .3, 0] : [1.3, .8, .8, 0, 0]) * smooth(10, 40, C) * interp(h, [0, 30, 60, 95, 140, 190, 230, 300, 340, 360], [1.1, .9, .8, 2, .9, .5, 0, .1, .6, 1.1]); k *= 1 + (st ? 1 : .5) * (P.cce_sat + P.cce_sat_cos * Math.cos(t) + P.cce_sat_sin * Math.sin(t) + P.cce_sat_light * (L - 50) / 50) * smooth(3, 30, C) }
-      if (S.fxb !== 'off') { const st = S.fxb === 'strong'; L -= (st ? P.fxb_s : P.fxb_w) * (st ? 1 : .5) * interp(C, [5, 17, 32, 50, 68], [0, 2.7, 8.1, 19.8, 25.7]) * smooth(215, 245, h) * (1 - smooth(300, 325, h)) * smooth(0, 25, L) }
-      k *= 1 + P[S.hl > 0 ? 'hl_sat+' : 'hl_sat-'] * S.hl * L / 60 + P[S.sh > 0 ? 'sh_sat+' : 'sh_sat-'] * S.sh * (1 - L / 100) * 1.5; a *= k; b *= k
+  const P = E.params, W = E.white, M = E.rgb2xyz, mono = /^(acros|mono)/.test(S.sim), [n1, n2, n3] = E.sizes, curve = (T, s) => T[1].map(r => interp(s, SET, r)), lum = l => (M[1][0] * l[0] + M[1][1] * l[1] + M[1][2] * l[2]) / W[1]
+  const shift = (k, v) => { const u = Math.abs(v) / 9; return Math.sign(v) * P[k + (v > 0 ? '+' : '-')] * u * (P.curve + (1 - P.curve) * u) }, lg = mono ? [0, 0, 0] : lightGain(E, S), gain = [lg[0] + shift('r', S.r), lg[1], lg[2] + shift('b', S.b)].map(Math.exp)
+  const G = [0, 1, 2].map(i => [0, 1, 2].map(j => E.unsensor[i].reduce((a, v, k) => a + v * gain[k] * E.sensor[k][j], 0))), tk = Math.max(1 + P.cl_tone * S.clarity, .1), H = curve(E.highlight, S.hl * tk), Z = curve(E.shadow, S.sh * tk)
+  const fromL = L => { const f = (Math.max(0, Math.min(100, L)) + 16) / 116; return f > Q ? f ** 3 : 3 * Q * Q * (f - 4 / 29) }, toF = v => v > Q ** 3 ? Math.cbrt(v) : v / (3 * Q * Q) + 4 / 29, provia = l => pick(E.T, E.at[1], n2, ...l.map(v => enc(v) / E.reach), [0, 0, 0])
+  const lab = l => { const [x, y, z] = mul(M, ...l).map((v, i) => toF(v / W[i])); return [116 * y - 16, 500 * (x - y), 200 * (y - z)] }, unlab = (L, a, b) => { const y = (L + 16) / 116; return mul(E.xyz2rgb, ...[y + a / 500, y, y - b / 200].map((v, i) => (v > Q ? v ** 3 : 3 * Q * Q * (v - 4 / 29)) * W[i])).map(v => enc(clamp(v))) }
+  const cce = LEVEL[S.cce], fxb = LEVEL[S.fxb], film = E.at[2] + E.films.indexOf(S.sim) * n3 ** 3 * 3, size = n3 ** 3 * 3, learned = new Float32Array(size), pair = (v, d) => [Math.max(v, 0) / d, Math.max(-v, 0) / d]
+  ;[...pair(S.hl, 2), ...pair(S.sh, 2), ...pair(S.col, 3), ...pair(S.clarity, 3), ...pair(S.r, 4), ...pair(S.b, 4), cce, fxb].forEach((v, k) => { if (v) for (let i = 0, a = E.at[3] + (14 * mono + k) * size; i < size; i++) learned[i] += v * E.T[a + i] })
+  const add = e => { const o = pick(learned, 0, n3, ...e, [0, 0, 0]); if (mono) o.fill((o[0] + o[1] + o[2]) / 3); return e.map((v, c) => clamp(v + o[c])) }
+  return (x, light, still) => {   // Provia colour, its light, and that light through Provia
+    const moved = mul(G, ...light).map(v => Math.max(v, 1e-7)), now = provia(moved); let e = x.map((v, c) => clamp(v + now[c] - still[c]))
+    if (!mono && (cce || fxb)) {
+      const [L, a, b] = lab(e.map(dec)), h = (Math.atan2(b, a + 1e-4) * 180 / Math.PI + 360) % 360, pure = Math.max(1e-3, Math.min(1, 1 - Math.min(...moved) / Math.max(...moved, 1e-6))), blue = smooth(195, 235, h) * (1 - smooth(300, 330, h))
+      const k = Math.exp(-cce * P.cce * pure ** P.cce_pow * (1 - blue) * (1 - smooth(55, 99, L)) - fxb * P.fxb * pure ** P.fxb_pow * blue), dark = provia(moved.map(v => v * k)); e = e.map((v, c) => clamp(v + dark[c] - now[c]))
     }
-    L += hk * interp(L, E.hl[0], H) + zk * interp(L, E.sh[0], Z); L += S.clarity * (P.cl_hi * interp(L, [50, 75, 100], [0, 1, 0]) + P.cl_lo * interp(L, [0, 25, 50], [0, 1, 0]))
-    if (mono) { const f = smooth(0, 20, L) * (1 - smooth(90, 100, L)); b += P.warm * S.warm * f; a += P.green * S.green * f }
-    const y = (L + 16) / 116, X = [y + a / 500, y, y - b / 200].map((v, i) => (v > q ? v ** 3 : 3 * q * q * (v - 4 / 29)) * W[i])
-    return I.map(r => enc(clamp(r[0] * X[0] + r[1] * X[1] + r[2] * X[2])))
+    const l = e.map(dec), L0 = 116 * toF(lum(l)) - 16; let L = L0 + interp(L0, E.highlight[0], H); L += interp(L, E.shadow[0], Z); const lift = fromL(L) / Math.max(fromL(L0), 1e-6); e = l.map(v => enc(clamp(v * lift)))
+    { const o = pick(E.T, film, n3, ...e, [0, 0, 0]); if (mono) o.fill((o[0] + o[1] + o[2]) / 3); e = (base ? tri(base, ...e) : e).map((v, c) => clamp(v + o[c])) }
+    let a, b; [L, a, b] = lab(e.map(dec))
+    if (!mono) { const C = Math.sqrt(a * a + b * b + 1e-4), h = Math.atan2(b, a + 1e-4), k = (1 + P.col * S.col + P.col2 * S.col * Math.abs(S.col)) * (1 + P.cl_sat * S.clarity) * (1 + cce * (P.cce_sat + P.cce_sat_cos * Math.cos(h) + P.cce_sat_sin * Math.sin(h) + P.cce_sat_light * (L - 50) / 50) * smooth(3, 30, C)); a *= k; b *= k }
+    L += S.clarity * (P.cl_hi * interp(L, [50, 75, 100], [0, 1, 0]) + P.cl_lo * interp(L, [0, 25, 50], [0, 1, 0]))
+    e = add(unlab(L, a, b))
+    if (mono && (S.warm || S.green)) { [L, a, b] = lab(e.map(dec)); const w = interp(L, ...E.tintShape), t = i => w * (E.tint.warm[i] * S.warm + E.tint.green[i] * S.green); e = unlab(L, a + t(0), b + t(1)) }
+    return e
   }
 }
 
 let numbers
 const load = () => numbers ??= (async () => {
-  const get = async f => { const r = await fetch(`filters/${f}`); if (!r.ok) throw Error(f + ' is missing'); return r.json() }, [c, i] = window.CONVERTER || await Promise.all([get('converter.json'), get('index.json')])
-  return { names: Object.keys(c.params), p: Object.values(c.params), tone: c.tone, hl: c.highlight, sh: c.shadow, scenes: c.scenes, rgb2xyz: c.rgb2xyz, xyz2rgb: c.xyz2rgb, white: c.white, recipes: i.recipes.map(r => ({ mono: r.grey, fam: r.family, feat: r.describe, borrow: r.borrow })) }
+  const get = async f => { const r = await fetch(`filters/${f}`); if (!r.ok) throw Error(f + ' is missing'); return r }, E = window.CONVERTER || await (await get('engine.json')).json()
+  const packed = window.BINS ? new Blob([Uint8Array.from(atob(BINS.engine), c => c.charCodeAt(0))]) : new Blob([await (await get('engine.bin')).arrayBuffer()])
+  const u = new Uint16Array(await new Response(packed.stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), [a, b, c] = E.sizes.map(n => n ** 3 * 3), at = [0, a, a + b, a + b + E.films.length * c]
+  return { ...E, at, T: Float32Array.from(u, (v, i) => i < a ? v / 65535 * 2 : i < a + b ? v / 65535 : v / 65535 - .5), grids: {} }
 })().catch(e => { numbers = null; throw e })
+// What stays the same for every recipe: the light behind each Provia colour
+const grid = (E, n) => E.grids[n] ??= (() => { const o = []; for (let b = 0; b < n; b++) for (let g = 0; g < n; g++) for (let r = 0; r < n; r++) { const x = [r / (n - 1), g / (n - 1), b / (n - 1)], l = pick(E.T, 0, E.sizes[0], ...x, [0, 0, 0]).map(dec); o.push([x, l, pick(E.T, E.at[1], E.sizes[1], ...l.map(v => enc(v) / E.reach), [0, 0, 0])]) } return o })()
 export async function convert(settings, n = 33) {   // -> filter table, red changing fastest
-  const E = await load(), base = settings.sim === 'provia' ? null : await table(settings.sim), f = makeRender(E, settings, base), g = borrowed(E, settings), t = new Float32Array(n ** 3 * 3); let i = 0
-  for (let b = 0; b < n; b++) for (let v = 0; v < n; v++) for (let r = 0; r < n; r++, i += 3) t.set(g(f(r / (n - 1), v / (n - 1), b / (n - 1))), i)
+  const E = await load(), base = settings.sim === 'provia' ? null : await table(settings.sim), f = makeRender(E, settings, base), t = new Float32Array(n ** 3 * 3); grid(E, n).forEach((v, i) => t.set(f(...v), i * 3))
   return { n, t }
 }
 // Every setting inside the camera's own limits, whatever a pasted text, a link or an old recipe says

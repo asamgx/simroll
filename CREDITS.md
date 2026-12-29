@@ -5,7 +5,7 @@
 - [abpy, FujifilmCameraProfiles](https://github.com/abpy/FujifilmCameraProfiles), CC BY-NC-SA 4.0. The starting point for Provia and the colour film simulations. Changed here: corrected against camera photos and converted to work on a Provia JPEG.
 - [coromi3y](https://github.com/storytold/lightcraft/issues/380), who shared X100VI photos of one scene in every film simulation. The photos are not included here.
 - [pratik2358, fuji-recipes](https://github.com/pratik2358/fuji-recipes), whose camera photos of each recipe the recipe filters and the converter are built on. The photos are not included here.
-- [Thomas Hammoudi](https://dev.thomashammoudi.com/projets/presets-fuji/), CC BY-NC 4.0. The converter's highlight, shadow and Color Chrome strengths start from these X-T4 measurements. Changed here: tuned further on recipe photos.
+- [Thomas Hammoudi](https://dev.thomashammoudi.com/projets/presets-fuji/), CC BY-NC 4.0. The recipe engine takes highlight, shadow, Kelvin white balance, black and white tint and the estimated black and white mixes from these X-T4 measurements and example photos. White balance shift and Color Chrome start from them. Changed here: written as a model of the camera's steps and tuned further on recipe photos. The example photos are not included.
 - Adobe's default tone curve from the DNG SDK, used in the Snapseed files for DNG photos, under [its own licence](pipeline/ADOBE-DNG-SDK-LICENSE.txt). This product includes DNG technology under license by Adobe Systems Incorporated.
 
 ## Recipes

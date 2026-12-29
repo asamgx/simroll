@@ -132,6 +132,16 @@ def swap(text, pattern, new):
     return text
 
 
+def unscored(l):
+    """What the camera photos lack, so the score can't cover it."""
+    s = l.get('s') or {}
+    if s.get('warm') or s.get('green'):
+        return ' Its tint is added from X-T4 measurements and is not part of the score.'
+    if s and not l['bw'] and s['wb'] not in ('auto', 'daylight'):
+        return ' Its white balance is added from X-T4 measurements for a daylight photo and is not part of the score.'
+    return ''
+
+
 def describe(page, i, title, name, summary, alt):
     """Its own title, description, address and preview picture."""
     page = swap(page, '<title>.*?</title>', f'<title>{escape(title)}</title>')
@@ -156,7 +166,7 @@ for l in looks:
         if l['tags']:
             lead += f" It suits {' and '.join({'daylight': 'daylight', 'portrait': 'portraits', 'night': 'night', 'indoor': 'indoor light'}[t] for t in l['tags'])}."
     summary = f'{lead} Try it on your own photo, or get it as a filter for Lightroom and Snapseed.'
-    closeness = '' if i == 'provia' else '<p>This one is an estimate. There are no camera photos to check it against yet.</p>' if l.get('estimated') else f"<p>It matches a real Fujifilm camera JPEG by {l['match']}%. That is the share of the test photo where the colour difference is hard to see.</p>"
+    closeness = '' if i == 'provia' else '<p>This one is an estimate. There are no camera photos to check it against yet.</p>' if l.get('estimated') else f"<p>It matches a real Fujifilm camera JPEG by {l['match']}%. That is the share of the test photo where the colour difference is hard to see.{unscored(l)}</p>"
     others = [o for o in looks if o is not l and (o.get('film') if film else o.get('by') == l['by'] or o['sim'] == l['sim'] and not o.get('film'))][:8]
     credit = '' if film else f'<p>{escape(l["by"])} created this recipe. <a href="{escape(l["url"])}">See the original</a>.</p><h2>Settings for a Fujifilm camera</h2><dl>' + ''.join(f'<dt>{a}</dt><dd>{b}</dd>' for a, b in settings(l)) + '</dl>'
     text = f'''<main id="text"><h1>{escape(full)}</h1><p>{escape(lead)}</p><img src="share/{i}.jpg" width="1200" height="630" loading="lazy" alt="A photo before and after {escape(name)}">{credit}{closeness}

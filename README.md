@@ -43,9 +43,9 @@ is hard to see (CIEDE2000 below 2).
 |---|---|---|
 | Film simulations | **98.6%** | 13 looks, one scene, one camera (X100VI) |
 | The same looks, separate handheld shots | **95.3%** | the same scene (86.4% before correcting a change of light) |
-| Recipes, with clarity | **95.9%** | 53 recipes, five scenes, one collection |
-| Recipes, colour only (Snapseed) | **94.1%** | the same photos |
-| Recipes you paste or create | **73.7%** | the same recipes, each left out of the tuning |
+| Recipes, with clarity | **96.3%** | 53 recipes, five scenes, one collection |
+| Recipes, colour only (Snapseed) | **94.4%** | the same photos |
+| Recipes you paste or create | **82.2%** | the same recipes, each left out of the learning |
 
 These scores use photos, or parts of photos, that the filter had not seen. What they don't tell you:
 
@@ -59,11 +59,11 @@ Every score is in [filters/SCORES.md](filters/SCORES.md).
 ## How it works
 
 1. **Film simulations** start from [abpy's camera profiles](https://github.com/abpy/FujifilmCameraProfiles) and are corrected against camera photos. The black and white looks and Sepia are made
-   from camera photos or estimated from recipes.
+   from camera photos or estimated from X-T4 example photos.
 2. **Recipes** are fitted to camera photos of the same five scenes before and after each recipe. Colour goes in a 3D table. Clarity and grain are
    measured separately, because a table can't hold them.
-3. **Pasted and created recipes** go through a converter tuned on those 53 recipes. It turns camera settings into a filter.
-   A tweaked recipe starts from its camera-tested filter, and moves over to the converter as you change more settings.
+3. **Pasted and created recipes** go through a recipe engine that copies the camera’s own steps, learned from those 53 recipes and X-T4 measurements.
+   A tweaked recipe starts from its camera-tested filter, and moves over to the engine as you change more settings.
 4. **RAW photos** are developed to look like Provia first, so the same filters work on them.
 
 ## Help make it better
